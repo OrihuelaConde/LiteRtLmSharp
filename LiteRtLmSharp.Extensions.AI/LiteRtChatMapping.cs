@@ -282,7 +282,7 @@ internal static class LiteRtChatMapping
     /// <item><b>MaxOutputTokens</b>: the template's conversation-level value is honored as the session default;
     /// <see cref="ChatOptions.MaxOutputTokens"/> continues to map per-send (see below), overriding it.</item>
     /// <item><b>LoraPath</b> / <b>AudioLoraPath</b> / <b>StreamToolCalls</b> / <b>VisualTokenBudget</b> /
-    /// <b>FilterThinkingFromKvCache</b> / <b>ExtraContext</b> / <b>ThinkingTokenBudget</b> /
+    /// <b>FilterThinkingFromKvCache</b> / <b>KeepThinkingInContext</b> / <b>ExtraContext</b> / <b>ThinkingTokenBudget</b> /
     /// <b>PromptTemplate</b>: template only — MEAI has no per-request surface for them.</item>
     /// <item><b>ConstraintProvider</b>: armed automatically (LlGuidance) when the request carries a
     /// JSON-schema <see cref="ChatOptions.ResponseFormat"/> (see <see cref="ToConstraint"/>), else taken from
@@ -334,6 +334,7 @@ internal static class LiteRtChatMapping
         bool streamToolCalls = template?.StreamToolCalls ?? false;
         int visualTokenBudget = template?.VisualTokenBudget ?? 0;
         bool filterThinkingFromKvCache = template?.FilterThinkingFromKvCache ?? false;
+        bool keepThinkingInContext = template?.KeepThinkingInContext ?? false;
         string? extraContext = template?.ExtraContext;
         int? thinkingTokenBudget = template?.ThinkingTokenBudget;
         string? promptTemplate = template?.PromptTemplate;
@@ -367,7 +368,8 @@ internal static class LiteRtChatMapping
 
         if (history.Count == 0 && sampler is null && enableThinking is null && tools is null && !constrained
             && systemMessage is null && maxOutputTokens == 0 && loraPath is null && audioLoraPath is null
-            && !streamToolCalls && visualTokenBudget == 0 && !filterThinkingFromKvCache && extraContext is null
+            && !streamToolCalls && visualTokenBudget == 0 && !filterThinkingFromKvCache && !keepThinkingInContext
+            && extraContext is null
             && thinkingTokenBudget is null && promptTemplate is null && constraintProvider is null
             && template?.EnableSpeculativeDecoding is null)
             return null;
@@ -386,6 +388,7 @@ internal static class LiteRtChatMapping
             StreamToolCalls = streamToolCalls,
             VisualTokenBudget = visualTokenBudget,
             FilterThinkingFromKvCache = filterThinkingFromKvCache,
+            KeepThinkingInContext = keepThinkingInContext,
             ExtraContext = extraContext,
             ThinkingTokenBudget = thinkingTokenBudget,
             PromptTemplate = promptTemplate,

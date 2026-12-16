@@ -78,6 +78,23 @@ conversation at 339 tokens. This was measured with LiteRT-LM v0.20.0 and gemma-4
 the GPU, through the `IChatClient` adapter with the property unset, a 966-token reply that held
 818 thinking tokens left the conversation at 189 tokens.
 
+To keep the reasoning in the context, so that later turns are generated with it in view, set
+`KeepThinkingInContext`:
+
+```csharp
+using var chat = engine.CreateConversation(new LiteRtConversationOptions
+{
+    EnableThinking = true,
+    KeepThinkingInContext = true,
+});
+```
+
+The reasoning then uses context like any other token. With LiteRT-LM v0.20.1 and gemma-4 E2B on win-x64, on
+CPU and GPU, a 316-token reply with reasoning to a 33-token message left the conversation at 349 tokens with
+the option and at 57 without it, and a clone held the same count. Whether a later reply uses the reasoning is
+up to the model and wasn't measured. Setting `KeepThinkingInContext` and `FilterThinkingFromKvCache` together
+makes `CreateConversation` throw `ArgumentException`.
+
 The reasoning trace comes back **separate** from the answer — on the blocking `Send` via
 `response.Thinking` (and the full `response.Channels` map), and when streaming each
 `LiteRtStreamChunk` is tagged by `Kind` (`Answer` / `Thinking` / `ToolCall`):

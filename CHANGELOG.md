@@ -86,6 +86,11 @@ later release. The C# compiler reports each use as an error until you suppress t
   a reply with thinking, the runtime records its refill of the context as a second prefill turn of the same send,
   so `LastPrefillTokenCount` and `LastPrefillTokensPerSecond` then describe that refill, not the message.
   `UsageDetails.InputTokenCount` in `LiteRtLmSharp.Extensions.AI` reads the new value.
+- **`LiteRtConversationOptions.KeepThinkingInContext`** keeps a reply's reasoning in the context, so later turns
+  are generated with it in view. Without it the runtime removes the reasoning when the reply ends, as before.
+  The reasoning then counts against the context: after a 316-token reply with reasoning to a 33-token message,
+  the token count was 349 with the option and 57 without it (gemma-4 E2B, win-x64, CPU and GPU). It can't be
+  combined with `FilterThinkingFromKvCache`. A `LiteRtChatClient` takes it from its conversation template.
 
 ### Changed
 
@@ -138,7 +143,7 @@ later release. The C# compiler reports each use as an error until you suppress t
     The runtime leaves the thinking out whatever `LiteRtConversationOptions.FilterThinkingFromKvCache` says:
     its native default drops channel content, and the binding sends the setting only for `true`, so `false`
     doesn't keep the thinking in the context (CPU, gemma-4 E2B). The 1.3.0 docs described the filter as off
-    unless the option was set.
+    unless the option was set. To keep the thinking, set the new `KeepThinkingInContext`.
   - **A send ends with a native token-count read that can wait for other generations on the engine.** A
     stream that runs to its end now waits for the runtime to finish the turn before its loop ends, as a
     blocking send does. If that wait fails, the conversation counts as cancelled (`IsCancelled`). Every

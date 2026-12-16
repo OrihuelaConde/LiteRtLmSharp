@@ -150,6 +150,11 @@ public sealed class LiteRtConversation : IDisposable
             // without setup. It also attaches a bare session config, which is neutral for text.
             bool? speculative = options?.EnableSpeculativeDecoding;
 
+            if (options is { FilterThinkingFromKvCache: true, KeepThinkingInContext: true })
+                throw new ArgumentException(
+                    "FilterThinkingFromKvCache and KeepThinkingInContext are both set, and they ask for opposite " +
+                    "things: set one of them.", nameof(options));
+
             bool needsSessionConfig =
                 options?.Sampler is not null || options?.MaxOutputTokens > 0
                 || options?.LoraPath is not null || options?.AudioLoraPath is not null
@@ -158,7 +163,7 @@ public sealed class LiteRtConversation : IDisposable
             bool needsConfig = needsSessionConfig ||
                 (options is not null &&
                  (options.SystemMessage is not null || hasTools || options.EnableConstrainedDecoding ||
-                  extraContext is not null || options.FilterThinkingFromKvCache ||
+                  extraContext is not null || options.FilterThinkingFromKvCache || options.KeepThinkingInContext ||
                   options.StreamToolCalls || historyJson is not null ||
                   options.PromptTemplate is not null || options.ConstraintProvider is not null ||
                   options.ThinkingTokenBudget is not null));
@@ -253,9 +258,12 @@ public sealed class LiteRtConversation : IDisposable
                         LiteRtLmNative.litert_lm_conversation_config_set_extra_context(configPtr, extraContext),
                         nameof(LiteRtLmNative.litert_lm_conversation_config_set_extra_context));
 
-                if (options?.FilterThinkingFromKvCache == true)
+                // The native default filters channel content. Only an explicit request changes it: true repeats
+                // the default, and KeepThinkingInContext sends false.
+                if (options?.FilterThinkingFromKvCache == true || options?.KeepThinkingInContext == true)
                     NativeError.ThrowIfFailed(
-                        LiteRtLmNative.litert_lm_conversation_config_set_filter_channel_content_from_kv_cache(configPtr, true),
+                        LiteRtLmNative.litert_lm_conversation_config_set_filter_channel_content_from_kv_cache(
+                            configPtr, !options.KeepThinkingInContext),
                         nameof(LiteRtLmNative.litert_lm_conversation_config_set_filter_channel_content_from_kv_cache));
 
                 if (options?.StreamToolCalls == true)

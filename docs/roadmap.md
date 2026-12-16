@@ -227,7 +227,8 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
    does. Planned for 1.4.0, in a separate pull request: (e) loading a model from a path with non-ASCII
    characters on Windows on the GPU (see
    [Model and cache paths on Windows](engine-tuning.md#model-and-cache-paths-on-windows)); (f) an option to keep a reply's
-   reasoning in the context (`FilterThinkingFromKvCache = false` has no effect); (g) speculative decoding
+   reasoning in the context (`FilterThinkingFromKvCache = false` has no effect): done,
+   `LiteRtConversationOptions.KeepThinkingInContext`; (g) speculative decoding
    through the configuration object of C API 1.0.0 (`Adaptive` mode, lenience) instead of the two deprecated
    setters, which closes (c). To check at the next repin, changes on upstream's main branch as of
    2026-11-27: the C API version still reads 1.1.0 although functions were added, so the binding's version

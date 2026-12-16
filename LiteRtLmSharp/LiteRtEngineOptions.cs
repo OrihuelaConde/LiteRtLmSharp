@@ -760,13 +760,34 @@ public sealed record LiteRtConversationOptions
     /// <see cref="EnableThinking"/>.
     /// </summary>
     /// <remarks>The runtime already drops channel content when this is left <c>false</c>: the native default
-    /// is on, and the binding sends the setting only for <c>true</c>, so <c>false</c> cannot turn the filter
+    /// is on, and the binding sends the setting only for <c>true</c>, so <c>false</c> does not turn the filter
     /// off (LiteRT-LM v0.20.0; measured on CPU, gemma-4 E2B: the token count after a reply with thinking leaves
-    /// the thinking out with this unset). In LiteRT-LM v0.20.0 the runtime removes a reply's reasoning from the
+    /// the thinking out with this unset). To turn the filter off, set <see cref="KeepThinkingInContext"/>.
+    /// In LiteRT-LM v0.20.0 the runtime removes a reply's reasoning from the
     /// context with the same rewind as <see cref="LiteRtSession.RewindTo"/>, so the caveat there about models with
     /// linear attention or a local attention window applies to a conversation with thinking on such a model too.
     /// Maps to the C API <c>conversation_config_set_filter_channel_content_from_kv_cache</c>.</remarks>
     public bool FilterThinkingFromKvCache { get; init; }
+
+    /// <summary>
+    /// Keep channel content — in practice a reply's reasoning — in the context, so later turns are generated
+    /// with the reasoning of earlier replies in view. The default, <c>false</c>, leaves the runtime's filter on:
+    /// it removes the reasoning from the context when the reply ends. Only meaningful alongside
+    /// <see cref="EnableThinking"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>The reasoning then counts against the context like any other token: it stays in
+    /// <see cref="LiteRtConversation.TokenCount"/>, a <see cref="LiteRtConversation.Clone"/> carries it, and a
+    /// conversation reaches <see cref="LiteRtEngineOptions.MaxNumTokens"/> sooner. Measured on LiteRT-LM v0.20.1
+    /// with gemma-4 E2B on win-x64, CPU and GPU: after a reply of 316 tokens with reasoning to a 33-token
+    /// message, the count was 349 with this set and 57 without it, and a clone held the same count.</para>
+    /// <para>The runtime keeps the tokens; whether a later reply uses them is up to the model, and that was not
+    /// measured.</para>
+    /// <para>Setting this together with <see cref="FilterThinkingFromKvCache"/> makes
+    /// <see cref="LiteRtEngine.CreateConversation"/> throw <see cref="ArgumentException"/>. Maps to the C API
+    /// <c>conversation_config_set_filter_channel_content_from_kv_cache</c>, called with <c>false</c>.</para>
+    /// </remarks>
+    public bool KeepThinkingInContext { get; init; }
 
     /// <summary>
     /// Stream the raw text of a tool call <b>while the model is generating it</b>. Default <c>false</c>:
