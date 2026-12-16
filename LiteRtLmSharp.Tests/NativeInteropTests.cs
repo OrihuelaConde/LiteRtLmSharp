@@ -928,6 +928,43 @@ public sealed class ModelTests(EngineFixture fixture) : IClassFixture<EngineFixt
             "Expected a non-empty native response with thinking enabled.");
     }
 
+    /// <summary><see cref="LiteRtConversationOptions.KeepThinkingInContext"/> turns the runtime's filter off: after
+    /// the same reply with reasoning, the conversation that keeps it holds more tokens than the one that does
+    /// not, and its clone holds the same count. Both conversations decode with argmax, so they generate the same
+    /// reply and the difference is the reasoning. Setting it together with
+    /// <see cref="LiteRtConversationOptions.FilterThinkingFromKvCache"/> is rejected. Skipped unless
+    /// LITERTLM_TEST_MODEL is set.</summary>
+    [SkippableFact]
+    public void KeepThinkingInContext_LeavesTheReasoningInTheContext()
+    {
+        Skip.If(_fixture.Engine is null, "Set LITERTLM_TEST_MODEL to a .litertlm file to run.");
+        const string prompt = "Think it through, then answer in one sentence: is 91 a prime number?";
+        var greedy = new LiteRtSamplerParams { Strategy = LiteRtSamplerType.Greedy };
+
+        int filtered, kept, cloned;
+        string? reasoning;
+        using (var conversation = _fixture.Engine!.CreateConversation(new LiteRtConversationOptions
+               { EnableThinking = true, Sampler = greedy }))
+        {
+            reasoning = conversation.Send(prompt).Thinking;
+            filtered = conversation.TokenCount;
+        }
+        Skip.If(string.IsNullOrEmpty(reasoning), "The model wrote no reasoning for this prompt, so there is nothing to keep.");
+        using (var conversation = _fixture.Engine.CreateConversation(new LiteRtConversationOptions
+               { EnableThinking = true, Sampler = greedy, KeepThinkingInContext = true }))
+        {
+            conversation.Send(prompt);
+            kept = conversation.TokenCount;
+            using LiteRtConversation clone = conversation.Clone();
+            cloned = clone.TokenCount;
+        }
+
+        Assert.True(kept > filtered, $"Expected the kept reasoning to add tokens (filtered {filtered}, kept {kept}).");
+        Assert.Equal(kept, cloned);
+        Assert.Throws<ArgumentException>(() => _fixture.Engine.CreateConversation(new LiteRtConversationOptions
+            { EnableThinking = true, FilterThinkingFromKvCache = true, KeepThinkingInContext = true }));
+    }
+
     /// <summary>End-to-end streaming generation. Skipped unless LITERTLM_TEST_MODEL is set.
     /// (Validated on v0.13.1; the async path crashed on the interim commit 032334d8.)</summary>
     [SkippableFact]
@@ -1438,7 +1475,7 @@ public sealed class SpeculativeDecodingBenchmarkTests(ITestOutputHelper output)
             Backend = LiteRtBackend.Parse(backend),
             MaxNumTokens = 2048,
             EnableBenchmark = true,
-            EnableSpeculativeDecoding = speculative,
+            SpeculativeDecoding = speculative ? new() { Mode = LiteRtSpeculativeDecodingMode.On } : null,
             // The default disk cache on both legs, as an app would run (the v0.13.1 drafter cache
             // collision on WebGPU, upstream #2572, is fixed since v0.14.0).
         });

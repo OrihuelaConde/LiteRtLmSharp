@@ -10,9 +10,9 @@ namespace LiteRtLmSharp;
 /// <c>Last*</c> properties report
 /// the most recent turn (the headline number for "how fast was that reply"), except
 /// <see cref="LastSendPrefillTokenCount"/>, which reports the last send's own message. Decode throughput
-/// is the metric <see cref="LiteRtEngineOptions.EnableSpeculativeDecoding"/> aims to raise; with gemma-4 E2B
-/// it lowered decode throughput on every desktop CPU and GPU measured, so compare both settings here before
-/// turning it on.
+/// is the metric <see cref="LiteRtEngineOptions.SpeculativeDecoding"/> aims to raise; with gemma-4 E2B and
+/// the default lenience of 0, it lowered decode throughput on every desktop CPU and GPU measured, so compare
+/// the throughput with and without it here before turning it on.
 /// </para>
 /// </summary>
 public sealed record LiteRtBenchmarkInfo
@@ -33,7 +33,9 @@ public sealed record LiteRtBenchmarkInfo
 
     /// <summary>Prefill token count of the most recent prefill turn (0 if none).</summary>
     /// <remarks>After a reply with thinking, the most recent prefill turn is the KV-cache refill that the runtime
-    /// runs once the reply ends, not the message: <see cref="LastSendPrefillTokenCount"/> is the message's.</remarks>
+    /// runs once the reply ends, not the message: <see cref="LastSendPrefillTokenCount"/> is the message's. That is
+    /// with the runtime's default, which removes the reasoning from the context; a conversation that keeps it
+    /// (<see cref="LiteRtConversationOptions.KeepThinkingInContext"/>) was not measured.</remarks>
     public int LastPrefillTokenCount { get; init; }
 
     /// <summary>Prefill token count of the most recent send's message: the first prefill turn that send recorded

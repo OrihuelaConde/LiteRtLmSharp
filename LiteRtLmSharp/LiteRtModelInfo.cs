@@ -55,7 +55,7 @@ public sealed class LiteRtModelInfo
     public bool SupportsFunctionCalling { get; private init; }
 
     /// <summary>Gets a value indicating whether the file ships a Multi-Token-Prediction drafter for
-    /// <see cref="LiteRtEngineOptions.EnableSpeculativeDecoding"/>.</summary>
+    /// <see cref="LiteRtEngineOptions.SpeculativeDecoding"/>.</summary>
     public bool SupportsSpeculativeDecoding { get; private init; }
 
     /// <summary>Gets the input modalities the file declares (text, vision, audio, video). A bundle can declare

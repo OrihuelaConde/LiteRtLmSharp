@@ -75,9 +75,10 @@ namespace LiteRtLmSharp.Extensions.AI;
 /// the same conversation, or longer.
 /// </para>
 /// <para>
-/// The runtime removes the thinking from the KV cache right after each reply, so a checkpoint taken after a reply
+/// By default the runtime removes the thinking from the KV cache right after each reply, so a checkpoint taken after a reply
 /// with thinking does not hold that reasoning, and a rollback leaves no earlier reasoning in the context. This was
-/// measured on the CPU with LiteRT-LM v0.20.0 and gemma-4 E2B; the GPU was not measured.
+/// measured on the CPU with LiteRT-LM v0.20.0 and gemma-4 E2B; the GPU was not measured. A client whose template sets
+/// <see cref="LiteRtConversationOptions.KeepThinkingInContext"/> keeps the reasoning, and a checkpoint then holds it.
 /// </para>
 /// <para>
 /// Disposing the client disposes all live conversations. There is no time-based expiry in this mode — size
@@ -98,7 +99,7 @@ namespace LiteRtLmSharp.Extensions.AI;
 /// later send; LiteRT-LM v0.20.0, win-x64, gemma-4 E2B, CPU and GPU). A reply that
 /// the guard cut at the context limit carries <see cref="ChatFinishReason.Length"/> <b>in the same turn</b>
 /// (deliberately overriding <see cref="ChatFinishReason.ToolCalls"/>). Usually the context is then full and the
-/// thread is over. After a reply with thinking, the runtime removes the thinking from the KV cache, so the
+/// thread is over. After a reply with thinking, the runtime by default removes the thinking from the KV cache, so the
 /// context has room again and the thread can continue; <see cref="UsageDetails.TotalTokenCount"/> shows how much
 /// of the context is in use. A "message doesn't fit" rejection happens before any native
 /// work and <b>keeps the live conversation resumable</b> — retry the id with a shorter message (a new

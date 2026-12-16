@@ -44,8 +44,8 @@ package ships once on-device validation lands.</sub>
 ## Quick start
 
 ```xml
-<PackageReference Include="LiteRtLmSharp" Version="1.3.0" />
-<PackageReference Include="LiteRtLmSharp.runtime.win-x64" Version="1.3.0" />
+<PackageReference Include="LiteRtLmSharp" Version="1.4.0" />
+<PackageReference Include="LiteRtLmSharp.runtime.win-x64" Version="1.4.0" />
 <!-- or LiteRtLmSharp.runtime.linux-x64 / linux-arm64 / android-arm64 / android-x64 (emulator) / osx-arm64, per target -->
 ```
 
@@ -54,7 +54,7 @@ version number**. Which LiteRT-LM native build each release wraps:
 
 | LiteRtLmSharp | LiteRT-LM native |
 |---|---|
-| 1.4.0 (not yet published) | v0.20.1 (Google's official prebuilts) |
+| 1.4.0 | v0.20.1 (Google's official prebuilts) |
 | 1.3.0 | v0.18.0 (Google's official prebuilts) |
 | 1.2.0 | v0.16.0 (Google's official C API prebuilts) |
 | 1.1.1 | v0.14.0 |
@@ -67,6 +67,20 @@ version number**. Which LiteRT-LM native build each release wraps:
 From 1.4.0 on, the binding reads the native library's C API version when it loads the library. It throws a
 `LiteRtException` unless the library implements C API 1.1 or a later 1.x version; LiteRT-LM v0.20.0
 implements 1.1.0.
+
+### Gemma 4 files and LiteRtLmSharp 1.3.0
+
+litert-community rebuilt `gemma-4-E2B-it.litertlm` and `gemma-4-E4B-it.litertlm` on December 14, 2026. The
+rebuilt files declare LiteRT-LM 0.20.0 as their minimum runtime. LiteRtLmSharp 1.4.0 loads them. LiteRtLmSharp 1.3.0, which carries LiteRT-LM v0.18.0, fails to load
+them: engine creation throws `Failed to open tflite_weights:tf_lite_embedder` on the CPU and
+`Failed to modify graph with delegate` on the GPU.
+
+To stay on 1.3.0, download the file from the revision before the rebuild, which 1.3.0 loads on CPU and GPU:
+
+- [gemma-4-E2B-it.litertlm](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/0cf3bf1bda4b23e529296ca85ea8ba97807e027c/gemma-4-E2B-it.litertlm)
+- [gemma-4-E4B-it.litertlm](https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/f254b5ba6e36f7d89cc7892e268e9877bc20f0a0/gemma-4-E4B-it.litertlm)
+
+A file that you downloaded before December 14, 2026 is not affected.
 
 > **Use 1.2.0 or newer for more than one conversation per engine.** With LiteRtLmSharp 1.1.x and older,
 > interleaving two conversations of one engine silently loses the suspended conversation's state

@@ -38,6 +38,9 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         Assert.Contains("Paris", conv.Send("What is the capital of France? One word.").Text, StringComparison.OrdinalIgnoreCase);
     }
 
+    // The speculative decoding tests set the deprecated EnableSpeculativeDecoding on purpose: it has to keep
+    // working until it is removed.
+#pragma warning disable CS0618
     /// <summary>
     /// Per-conversation speculative decoding on an engine loaded without it. <c>true</c> loads the MTP
     /// drafter for that conversation: on CPU the engine gets a cache directory of its own, and the drafter's
@@ -91,6 +94,55 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
             if (cacheDir is not null)
                 Directory.Delete(cacheDir, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// <see cref="LiteRtSpeculativeDecodingOptions"/> reaches the runtime, from the engine and from a conversation,
+    /// field by field: on an engine whose lenience is 1 (every drafted token is accepted), a conversation that
+    /// only turns speculation on inherits that lenience and, with the argmax sampler, gives another reply than
+    /// one that sets its own lenience to 0; an Adaptive conversation answers. A legacy flag that contradicts the
+    /// mode is rejected, on the engine and on a conversation. The speeds are informational.
+    /// </summary>
+    [SkippableFact]
+    public void SpeculativeDecodingOptions_ModeAndLenience_ReachTheRuntime()
+    {
+        SkipWithoutModel();
+        Skip.IfNot(LiteRtModelInfo.Read(Model!).SupportsSpeculativeDecoding, "The test model has no MTP drafter.");
+        LiteRtEngine.SetMinLogLevel(3);
+
+        Assert.Throws<ArgumentException>(() => LiteRtEngine.Load(new LiteRtEngineOptions
+        {
+            ModelPath = Model!, Backend = Backend, EnableSpeculativeDecoding = true,
+            SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Off },
+        }));
+
+        using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
+        {
+            ModelPath = Model!, Backend = Backend, MaxNumTokens = 2048, EnableBenchmark = true,
+            SpeculativeDecoding = new() { Lenience = 1f },   // no mode: the engine stays off until a conversation asks
+        });
+        string Ask(LiteRtSpeculativeDecodingOptions options, string label)
+        {
+            using var conv = engine.CreateConversation(new LiteRtConversationOptions
+            {
+                MaxOutputTokens = 96, EnableThinking = false, SpeculativeDecoding = options,
+                Sampler = new LiteRtSamplerParams { Strategy = LiteRtSamplerType.Greedy },
+            });
+            string text = conv.Send("Write four sentences about how a lighthouse works.").Text ?? "";
+            output.WriteLine($"{label}: {conv.GetBenchmarkInfo()?.LastDecodeTokensPerSecond:F1} tok/s: {text}");
+            Assert.False(string.IsNullOrWhiteSpace(text), $"{label}: empty reply.");
+            return text;
+        }
+
+        string exact = Ask(new() { Mode = LiteRtSpeculativeDecodingMode.On, Lenience = 0f }, "On, lenience 0");
+        string lenient = Ask(new() { Mode = LiteRtSpeculativeDecodingMode.On }, "On, the engine's lenience of 1");
+        Ask(new() { Mode = LiteRtSpeculativeDecodingMode.Adaptive }, "Adaptive");
+        Assert.NotEqual(exact, lenient);
+
+        Assert.Throws<ArgumentException>(() => engine.CreateConversation(new LiteRtConversationOptions
+        {
+            EnableSpeculativeDecoding = false, SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Adaptive },
+        }));
     }
 
     private void AskForPlanets(LiteRtEngine engine, bool? speculative, string label)
@@ -187,6 +239,8 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         using var plain = engine.CreateConversation(new LiteRtConversationOptions { MaxOutputTokens = 8 });
         Assert.False(string.IsNullOrEmpty(plain.Send("Say hello.").Text));
     }
+
+#pragma warning restore CS0618
 
     /// <summary>
     /// A per-image <see cref="LiteRtConversationOptions.VisualTokenBudget"/> downscales images to a smaller

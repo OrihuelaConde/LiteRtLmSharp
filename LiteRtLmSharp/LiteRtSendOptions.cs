@@ -94,7 +94,7 @@ public sealed record LiteRtSendOptions
     /// <list type="bullet">
     /// <item>After a first reply with thinking, a text follow-up with <c>false</c> answers without thinking, also with
     /// <see cref="LiteRtConversationOptions.EnableConstrainedDecoding"/> or
-    /// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/> on. The next send without options thinks
+    /// speculative decoding (<see cref="LiteRtConversationOptions.SpeculativeDecoding"/>, mode On) on. The next send without options thinks
     /// again; this was measured with neither option and with speculative decoding, not with constrained decoding. A
     /// streamed follow-up was measured on CPU only.</item>
     /// <item>After a first reply with thinking, a send of tool results with <c>false</c>, a follow-up with <c>false</c> that calls a tool, and a

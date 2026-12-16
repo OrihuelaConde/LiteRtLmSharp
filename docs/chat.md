@@ -78,6 +78,23 @@ conversation at 339 tokens. This was measured with LiteRT-LM v0.20.0 and gemma-4
 the GPU, through the `IChatClient` adapter with the property unset, a 966-token reply that held
 818 thinking tokens left the conversation at 189 tokens.
 
+To keep the reasoning in the context, so that later turns are generated with it in view, set
+`KeepThinkingInContext`:
+
+```csharp
+using var chat = engine.CreateConversation(new LiteRtConversationOptions
+{
+    EnableThinking = true,
+    KeepThinkingInContext = true,
+});
+```
+
+The reasoning then uses context like any other token. With LiteRT-LM v0.20.1 and gemma-4 E2B on win-x64, on
+CPU and GPU, a 316-token reply with reasoning to a 33-token message left the conversation at 349 tokens with
+the option and at 57 without it, and a clone held the same count. Whether a later reply uses the reasoning is
+up to the model and wasn't measured. Setting `KeepThinkingInContext` and `FilterThinkingFromKvCache` together
+makes `CreateConversation` throw `ArgumentException`.
+
 The reasoning trace comes back **separate** from the answer — on the blocking `Send` via
 `response.Thinking` (and the full `response.Channels` map), and when streaming each
 `LiteRtStreamChunk` is tagged by `Kind` (`Answer` / `Thinking` / `ToolCall`):
@@ -276,7 +293,11 @@ yourself to decode the same way with either file.
 
 The rebuilt file also declares a minimum runtime version of 0.20.0. LiteRtLmSharp 1.3.0, which carries
 LiteRT-LM v0.18.0, fails to load it on CPU and GPU, with errors about the file's weights and not about the
-version. The rebuilt gemma-4-E4B-it file wasn't read or loaded.
+version. The rebuilt gemma-4-E4B-it file declares thinking, tools, the same sampler and the same minimum runtime;
+with LiteRT-LM v0.20.1 it loaded and answered on CPU and GPU (win-x64), and 1.3.0 fails to load it with the
+same errors. 1.3.0 loads both files
+from the revision before the rebuild: see
+[Gemma 4 files and LiteRtLmSharp 1.3.0](https://github.com/OrihuelaConde/LiteRtLmSharp#gemma-4-files-and-litertlmsharp-130).
 
 For a language model, `MaxContextTokens` is the context size the metadata sets or, when the metadata sets
 none, the runtime's default of 4,096, capped by the size of a static model graph. So 4,096 can be either a

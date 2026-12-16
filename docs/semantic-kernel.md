@@ -17,9 +17,9 @@ Microsoft Agent Framework and plain MEAI from the same registration.
 | `LiteRtLmSharp.SemanticKernel` | `LiteRtLmSharp` + `LiteRtLmSharp.Extensions.AI` (same version) + `Microsoft.SemanticKernel.Abstractions` 1.77.0 + `Microsoft.Extensions.AI` 10.7.0 | `net10.0` |
 
 ```xml
-<PackageReference Include="LiteRtLmSharp" Version="1.3.0" />
-<PackageReference Include="LiteRtLmSharp.runtime.win-x64" Version="1.3.0" />
-<PackageReference Include="LiteRtLmSharp.SemanticKernel" Version="1.3.0" />
+<PackageReference Include="LiteRtLmSharp" Version="1.4.0" />
+<PackageReference Include="LiteRtLmSharp.runtime.win-x64" Version="1.4.0" />
+<PackageReference Include="LiteRtLmSharp.SemanticKernel" Version="1.4.0" />
 ```
 
 ## Quick start
@@ -142,7 +142,8 @@ prompt template's YAML) works equally well.
 
 `LiteRtPromptExecutionSettings` covers the per-request sampler/output knobs, but a few conversation-level
 settings have no execution-settings surface: `SystemMessage`, `LoraPath` / `AudioLoraPath`, `StreamToolCalls`,
-`VisualTokenBudget`, `FilterThinkingFromKvCache`, `ExtraContext`, `EnableSpeculativeDecoding`, and a
+`VisualTokenBudget`, `FilterThinkingFromKvCache`, `KeepThinkingInContext`, `ExtraContext`,
+`SpeculativeDecoding` (and the deprecated `EnableSpeculativeDecoding`), and a
 session-default `MaxOutputTokens`.
 Pass them once as a `LiteRtConversationOptions` template on the registration and they apply to every call:
 

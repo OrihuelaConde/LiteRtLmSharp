@@ -148,17 +148,26 @@ public sealed class LiteRtConversation : IDisposable
             // conversation config, with or without a session config in it, the vision executor loaded.
             // engineIsMultimodal forces that config, so a plain CreateConversation() can send attachments
             // without setup. It also attaches a bare session config, which is neutral for text.
-            bool? speculative = options?.EnableSpeculativeDecoding;
+#pragma warning disable CS0618 // the deprecated flag still has to work
+            LiteRtSpeculativeDecodingMode? speculativeMode = LiteRtSpeculativeDecodingOptions.ResolveMode(
+                options?.EnableSpeculativeDecoding, options?.SpeculativeDecoding, nameof(options));
+#pragma warning restore CS0618
+            float? speculativeLenience = options?.SpeculativeDecoding?.LenienceSetting;
+
+            if (options is { FilterThinkingFromKvCache: true, KeepThinkingInContext: true })
+                throw new ArgumentException(
+                    "FilterThinkingFromKvCache and KeepThinkingInContext are both set, and they ask for opposite " +
+                    "things: set one of them.", nameof(options));
 
             bool needsSessionConfig =
                 options?.Sampler is not null || options?.MaxOutputTokens > 0
                 || options?.LoraPath is not null || options?.AudioLoraPath is not null
-                || speculative is not null
+                || speculativeMode is not null || speculativeLenience is not null
                 || engineIsMultimodal;
             bool needsConfig = needsSessionConfig ||
                 (options is not null &&
                  (options.SystemMessage is not null || hasTools || options.EnableConstrainedDecoding ||
-                  extraContext is not null || options.FilterThinkingFromKvCache ||
+                  extraContext is not null || options.FilterThinkingFromKvCache || options.KeepThinkingInContext ||
                   options.StreamToolCalls || historyJson is not null ||
                   options.PromptTemplate is not null || options.ConstraintProvider is not null ||
                   options.ThinkingTokenBudget is not null));
@@ -215,14 +224,16 @@ public sealed class LiteRtConversation : IDisposable
                                 hint: "The path must point to a readable audio LoRA weights file.");
                     }
 
-                    // Per-conversation speculative decoding: unset inherits the engine setting, also after
-                    // another conversation loaded the drafter; true on an engine loaded without it makes the
-                    // executor load the MTP drafter lazily on this conversation's first send; false turns it
-                    // off here even when the engine enables it.
-                    if (speculative is { } enableSpeculative)
-                        NativeError.ThrowIfFailed(
-                            LiteRtLmNative.litert_lm_session_config_set_enable_speculative_decoding(sessionPtr, enableSpeculative),
-                            nameof(LiteRtLmNative.litert_lm_session_config_set_enable_speculative_decoding));
+                    // Per-conversation speculative decoding, through the config object of C API 1.0.0: a field
+                    // left unset inherits the engine's value, also after another conversation loaded the
+                    // drafter; On or Adaptive on an engine loaded without it makes the executor load the MTP
+                    // drafter lazily on this conversation's first send; Off turns it off here even when the
+                    // engine enables it.
+                    nint sessionForLambda = sessionPtr;   // a copy: sessionPtr had its address taken, so a lambda cannot capture it
+                    LiteRtSpeculativeDecodingOptions.Apply(
+                        speculativeMode, speculativeLenience,
+                        config => LiteRtLmNative.litert_lm_session_config_set_speculative_decoding_config(sessionForLambda, config),
+                        nameof(LiteRtLmNative.litert_lm_session_config_set_speculative_decoding_config));
                     // Multimodal-only (no sampler/output cap/LoRA): the session config stays bare. The
                     // conversation config it sits in is what lets the encoder executor load.
 
@@ -253,9 +264,12 @@ public sealed class LiteRtConversation : IDisposable
                         LiteRtLmNative.litert_lm_conversation_config_set_extra_context(configPtr, extraContext),
                         nameof(LiteRtLmNative.litert_lm_conversation_config_set_extra_context));
 
-                if (options?.FilterThinkingFromKvCache == true)
+                // The native default filters channel content. Only an explicit request changes it: true repeats
+                // the default, and KeepThinkingInContext sends false.
+                if (options?.FilterThinkingFromKvCache == true || options?.KeepThinkingInContext == true)
                     NativeError.ThrowIfFailed(
-                        LiteRtLmNative.litert_lm_conversation_config_set_filter_channel_content_from_kv_cache(configPtr, true),
+                        LiteRtLmNative.litert_lm_conversation_config_set_filter_channel_content_from_kv_cache(
+                            configPtr, !options.KeepThinkingInContext),
                         nameof(LiteRtLmNative.litert_lm_conversation_config_set_filter_channel_content_from_kv_cache));
 
                 if (options?.StreamToolCalls == true)
@@ -443,7 +457,8 @@ public sealed class LiteRtConversation : IDisposable
     /// </summary>
     /// <remarks>
     /// <para>Unlike <see cref="IsContextFull"/>, it does not mean that the next send fails. After a reply with
-    /// thinking, the runtime removes the thinking from the KV cache, so the context has room again: this property
+    /// thinking, the runtime removes the thinking from the KV cache (unless
+    /// <see cref="LiteRtConversationOptions.KeepThinkingInContext"/> is set), so the context has room again: this property
     /// is <c>true</c> and <see cref="IsContextFull"/> is <c>false</c>.</para>
     /// <para>Each send that reaches the runtime resets it. A send that the binding rejects before calling the
     /// runtime, such as one that throws

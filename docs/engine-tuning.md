@@ -212,26 +212,56 @@ test.
 
 ## Model and cache paths on Windows
 
-On Windows, keep the model file and the cache folder (`LiteRtCache.Directory`) in paths that have ASCII
-characters only. With non-ASCII characters, such as an accented letter in the user name, the following was
-measured with Qwen3-0.6B on Windows 11 x64, in a process whose ANSI code page is 1252. LiteRT-LM v0.18.0
-(LiteRtLmSharp 1.3.0) and v0.20.0 gave the same results.
+A model file or a cache folder (`LiteRtCache.Directory`) can sit in a path with non-ASCII characters, such
+as an accented letter in the user name. `LiteRtEngine.Load` and `LiteRtEmbeddingEngine.Load` handle it.
 
-A cache folder with non-ASCII characters in its path makes `LiteRtEngine.Load` fail with "Cache directory does
-not exist or is not writable". With the cache next to
-the model (the default), a model path with non-ASCII characters gave these results:
+The runtime itself doesn't: it reads some paths in the process's ANSI code page and others as UTF-8. With
+LiteRT-LM v0.18.0 to v0.20.1, in a process whose ANSI code page is 1252, a path with non-ASCII characters
+gave these results when it reached the runtime as it was:
 
 | Non-ASCII characters in | CPU backend | GPU backend |
 |---|---|---|
-| The folder that holds the model | The engine loads, and no compiled cache file is written next to the model. | `LiteRtEngine.Load` throws `LiteRtException` (`UNKNOWN`), also with the cache disabled. |
-| The model file name | The engine loads, and the compiled cache file gets a garbled name: `josé.litertlm` got `josÃ©.litertlm.xnnpack_cache`. | `LiteRtEngine.Load` throws `LiteRtException` (`UNKNOWN`), also with the cache disabled. |
+| The folder that holds the model | The engine loads, and no compiled cache file is written next to the model. | The load fails (`UNKNOWN`, `GetFileAttributesExW() failed`), also with the cache disabled. |
+| The model file name | The engine loads, and the compiled cache file gets a garbled name: `josé.litertlm` got `josÃ©.litertlm.xnnpack_cache`. | The load fails the same way. |
+| The cache folder | The load fails with "Cache directory does not exist or is not writable". | The same. |
 
-A cache file of a model with an ASCII name carries two numbers after the model's name, which the runtime
-derives from the model file's modification time and size. The garbled name lacks them, so the runtime has no
-way to tell a replaced model file from the old one and can reuse a stale cache; that case wasn't measured.
+So, unless the process's ANSI code page is UTF-8 (65001), the binding gives the runtime an ASCII spelling
+of the same location:
 
-According to the upstream source, a process whose ANSI code page is UTF-8 (65001, set through the
-application manifest) reads these paths correctly. That wasn't measured.
+- **A folder** is passed as its 8.3 short path when the volume keeps one, and otherwise under a DOS device
+  name that the binding defines for it, `\\?\LiteRtLmSharp-<hash>`. The file name doesn't change, so the
+  compiled cache keeps its name and its place.
+- **A model file whose own name has non-ASCII characters** is passed under a device name that keeps the
+  file's extension. The default cache location is then the model's folder, and the cache files carry the
+  device name in place of the file's name: `josé.litertlm` got
+  `LiteRtLmSharp-F529B443EE07EE22.litertlm_<time>_<size>.xnnpack_cache`. The name is derived from the path,
+  so it's the same on every run and the cache is found again.
+
+With that, a model in a folder with an accented letter loaded on the CPU and on the GPU, wrote its compiled
+cache and reused it on the second load, and so did a model with an accented file name and a model with an
+accented cache folder. That was measured with LiteRT-LM v0.20.1 on Windows 11 x64, ANSI code page 1252:
+Qwen3-0.6B for the chat engine in all three cases, and EmbeddingGemma 2 for the embedding engine with an
+accented folder. The volume kept no 8.3 short names, so every case went through a device name; the short
+path wasn't exercised.
+
+What to know about the device names:
+
+- A device name exists from the load until the engine is disposed and its last conversation or session is
+  gone. It's visible to the other processes of the same Windows sign-in session.
+- Engines whose models sit in the same folder share that folder's name. Each engine adds its own definition
+  and removes it when it goes: with a chat engine and an embedding engine loaded from one folder, disposing
+  either left the other working, on CPU and GPU.
+- For a model file with a non-ASCII name, the cache file's name comes from the file's full path. If you move or
+  rename the folder, the cache is built again, and the earlier cache file stays until you delete it.
+- If the process is killed, the name stays until the user signs out. It points at the same folder or file,
+  and a later run defines it again and removes its own definition.
+- An error message that the runtime writes can show the device name in place of the path.
+
+Not covered: a LoRA file (`LoraPath`, `AudioLoraPath`) with non-ASCII characters in its path, and a relative
+model path or cache folder with ASCII characters inside a current directory with non-ASCII characters; none
+of them was measured. In a folder that Windows treats as case-sensitive, two model files whose names differ
+only in case get the same device name.
+[Model sync](model-sync.md) has its own rules for paths.
 
 ## Benchmarking
 

@@ -43,10 +43,10 @@ the line may no longer appear. This was not checked on a device with v0.20.0.
 
 ## Consumption (MAUI / .NET Android)
 ```xml
-<PackageReference Include="LiteRtLmSharp" Version="1.3.0" />
-<PackageReference Include="LiteRtLmSharp.runtime.android-arm64" Version="1.3.0" />
+<PackageReference Include="LiteRtLmSharp" Version="1.4.0" />
+<PackageReference Include="LiteRtLmSharp.runtime.android-arm64" Version="1.4.0" />
 <!-- Only to run on the x86_64 Android emulator (CPU backend): -->
-<PackageReference Include="LiteRtLmSharp.runtime.android-x64" Version="1.3.0" />
+<PackageReference Include="LiteRtLmSharp.runtime.android-x64" Version="1.4.0" />
 ```
 The `.litertlm` model (~2.5 GB for E2B) is **not packed** into the APK: download it to app
 storage on first run and pass its path to `LiteRtEngine.Load`.
@@ -91,8 +91,8 @@ physical Android device: the last device validation is item 7 (LiteRtLmSharp 1.3
 5. ✅ (self-built era) Re-tested on device with the patched samplers: **the patchelf works** (device==local
    checksums; zero `sampler_factory` warnings → GPU sampling active; correct output). No
    perceptible speed gain yet: the big jump (~3×, #2211) additionally requires speculative
-   decoding, now exposed as `LiteRtEngineOptions.EnableSpeculativeDecoding`
-   (`litert_lm_engine_settings_set_enable_speculative_decoding`). ✅ On this device (Adreno 650,
+   decoding, exposed at the time as `LiteRtEngineOptions.EnableSpeculativeDecoding`
+   (`litert_lm_engine_settings_set_enable_speculative_decoding`; since 1.4.0, `SpeculativeDecoding`). ✅ On this device (Adreno 650,
    OpenCL, 2026-06-16) it was also neutral (~1.01×, 14.1 vs 13.9 tok/s, measured with LiteRT-LM
    v0.13.1). logcat confirms MTP runs correctly on GPU (drafter compiles on OpenCL, GPU sampler
    active, no fallback), but draft acceptance is only ~32% — too low to beat the drafter overhead on this older GPU. Same story on

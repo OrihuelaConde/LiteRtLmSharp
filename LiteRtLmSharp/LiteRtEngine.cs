@@ -186,6 +186,11 @@ public sealed class LiteRtEngine : IDisposable
                 nameof(options));
         if (!File.Exists(options.ModelPath))
             throw new ArgumentException($"Model file not found: {options.ModelPath}", nameof(options));
+        // The deprecated flag can only say "on": false is its default and leaves the mode to SpeculativeDecoding.
+#pragma warning disable CS0618 // the deprecated flag still has to work
+        LiteRtSpeculativeDecodingMode? speculativeMode = LiteRtSpeculativeDecodingOptions.ResolveMode(
+            options.EnableSpeculativeDecoding ? true : null, options.SpeculativeDecoding, nameof(options));
+#pragma warning restore CS0618
 
         // Before the engine slot is taken, so a refused native library cannot leak it.
         NativeLibraryResolver.EnsureCompatible();
@@ -205,8 +210,12 @@ public sealed class LiteRtEngine : IDisposable
         }
 
         EngineHandle? handle = null;
+        NarrowPath.EnginePaths paths = default;
         try
         {
+            // On Windows, a model or cache path with characters outside ASCII reaches the runtime under an ASCII
+            // spelling (see NarrowPath.PlanEnginePaths); everywhere else the paths go through as given.
+            paths = NarrowPath.PlanEnginePaths(options.ModelPath, options.Cache.NativeValue);
             // Passing null for vision/audio leaves that modality unconfigured (NULL = "not set" per
             // the C API). Set a LiteRtBackend on a multimodal model to enable image/audio input.
             nint settingsPtr;
@@ -214,7 +223,7 @@ public sealed class LiteRtEngine : IDisposable
             unsafe
             {
                 status = LiteRtLmNative.litert_lm_engine_settings_create(
-                    options.ModelPath, options.Backend.Value, options.VisionBackend?.Value, options.AudioBackend?.Value,
+                    paths.ModelPath, options.Backend.Value, options.VisionBackend?.Value, options.AudioBackend?.Value,
                     &settingsPtr);
             }
             NativeError.ThrowIfFailed(status, nameof(LiteRtLmNative.litert_lm_engine_settings_create));
@@ -233,15 +242,18 @@ public sealed class LiteRtEngine : IDisposable
             if (options.EnableMetalResidencySet is { } metalResidency)
                 NativeError.ThrowIfFailed(LiteRtLmNative.litert_lm_engine_settings_set_gpu_enable_metal_residency_set(s, metalResidency),
                     nameof(LiteRtLmNative.litert_lm_engine_settings_set_gpu_enable_metal_residency_set));
-            if (options.Cache.NativeValue is { } cacheDir)
+            if (paths.CacheDir is { } cacheDir)
                 NativeError.ThrowIfFailed(LiteRtLmNative.litert_lm_engine_settings_set_cache_dir(s, cacheDir),
                     nameof(LiteRtLmNative.litert_lm_engine_settings_set_cache_dir));
             if (options.EnableBenchmark)
                 NativeError.ThrowIfFailed(LiteRtLmNative.litert_lm_engine_settings_enable_benchmark(s),
                     nameof(LiteRtLmNative.litert_lm_engine_settings_enable_benchmark));
-            if (options.EnableSpeculativeDecoding)
-                NativeError.ThrowIfFailed(LiteRtLmNative.litert_lm_engine_settings_set_enable_speculative_decoding(s, true),
-                    nameof(LiteRtLmNative.litert_lm_engine_settings_set_enable_speculative_decoding));
+            // Speculative decoding goes through the config object of C API 1.0.0, which replaced the on/off
+            // setter. EnableSpeculativeDecoding = true is mode On; false says nothing, as before.
+            LiteRtSpeculativeDecodingOptions.Apply(
+                speculativeMode, options.SpeculativeDecoding?.LenienceSetting,
+                config => LiteRtLmNative.litert_lm_engine_settings_set_speculative_decoding_config(s, config),
+                nameof(LiteRtLmNative.litert_lm_engine_settings_set_speculative_decoding_config));
             if (options.ParallelFileSectionLoading is { } parallelLoading)
                 NativeError.ThrowIfFailed(LiteRtLmNative.litert_lm_engine_settings_set_parallel_file_section_loading(s, parallelLoading),
                     nameof(LiteRtLmNative.litert_lm_engine_settings_set_parallel_file_section_loading));
@@ -302,14 +314,16 @@ public sealed class LiteRtEngine : IDisposable
                               && (report is null || report.Value.Code == LiteRtStatusCode.Unimplemented)
                               && !(OperatingSystem.IsLinux() && RuntimeInformation.OSArchitecture == Architecture.Arm64)
                         ? YnnpackUnavailableHint
-                        : options.EnableSpeculativeDecoding && IsMissingDrafterFailure(report?.Message)
+                        : speculativeMode is LiteRtSpeculativeDecodingMode.On or LiteRtSpeculativeDecodingMode.Adaptive
+                          && IsMissingDrafterFailure(report?.Message)
                             ? MissingDrafterHint : null,
                     fallbackHint: "The runtime reported no reason (see the native stderr). Common causes: a " +
                     "corrupt or incomplete model file, or a backend the model does not support: some published " +
                     ".litertlm files carry a backend constraint (for example GPU-only) and refuse to load on CPU.");
 
             // The model file counts as held until the native engine is deleted (see LoadedModelPaths).
-            handle = new EngineHandle(enginePtr, options.AllowMultipleEngines, LoadedModelPaths.Default.Add(options.ModelPath));
+            handle = new EngineHandle(
+                enginePtr, options.AllowMultipleEngines, LoadedModelPaths.Default.Add(options.ModelPath), paths.Aliases);
             return new LiteRtEngine(
                 handle,
                 isMultimodal: options.VisionBackend is not null || options.AudioBackend is not null,
@@ -321,9 +335,14 @@ public sealed class LiteRtEngine : IDisposable
             // Once the handle exists it owns the slot: disposing it deletes the native engine, then frees the
             // slot. Before that, release the slot here so a corrected retry can load.
             if (handle is not null)
+            {
                 handle.Dispose();
+            }
             else
+            {
                 EngineLiveness.Default.Release(options.AllowMultipleEngines);
+                NarrowPath.RemoveAliases(paths.Aliases);
+            }
             throw;
         }
     }
@@ -336,11 +355,11 @@ public sealed class LiteRtEngine : IDisposable
         "EnableYnnpack is set: the official native libraries carry the YNNPACK kernels only for linux-arm64, " +
         "and on other platforms engine creation fails with UNIMPLEMENTED. Leave EnableYnnpack unset there.";
 
-    /// <summary>Appended to a failed engine creation with <see cref="LiteRtEngineOptions.EnableSpeculativeDecoding"/>
-    /// set when the runtime's reason is about the drafter: a model without one fails with NOT_FOUND
+    /// <summary>Appended to a failed engine creation with speculative decoding on
+    /// (<see cref="LiteRtEngineOptions.SpeculativeDecoding"/>) when the runtime's reason is about the drafter: a model without one fails with NOT_FOUND
     /// ("tf_lite_mtp_drafter not found in the model") or, without an embedding lookup, a bare RET_CHECK.</summary>
     internal const string MissingDrafterHint =
-        "EnableSpeculativeDecoding is set, and speculative decoding needs a model that ships a " +
+        "Speculative decoding is on (EnableSpeculativeDecoding or SpeculativeDecoding), and it needs a model that ships a " +
         "Multi-Token-Prediction drafter (LiteRtModelInfo.SupportsSpeculativeDecoding tells before loading). " +
         "Turn it off for this model.";
 

@@ -1,7 +1,7 @@
 # Project status and roadmap
 
-Last updated: 2026-12-16 (1.4.0 in preparation, not yet published: LiteRT-LM v0.20.1, raw sessions,
-model sync; latest on nuget.org: 1.3.0, LiteRT-LM v0.18.0). Source of truth for "what's done and what's pending".
+Last updated: 2026-12-16 (1.4.0: LiteRT-LM v0.20.1, raw sessions,
+model sync; before it, 1.3.0 with LiteRT-LM v0.18.0). Source of truth for "what's done and what's pending".
 
 ## Status per platform
 
@@ -20,8 +20,8 @@ model sync; latest on nuget.org: 1.3.0, LiteRT-LM v0.18.0). Source of truth for 
 constrained decoding; real-hardware results are from dev machines/devices. macOS GPU
 specifics and dates are in [§macOS validation](#actionable-next-steps-suggested-order) below.</sub>
 
-Native binaries are pinned to **LiteRT-LM v0.20.1** (C API 1.1.0) for 1.4.0, not yet published; 1.3.0, the
-latest on nuget.org, ships v0.18.0.
+Native binaries are pinned to **LiteRT-LM v0.20.1** (C API 1.1.0) since 1.4.0; 1.3.0
+ships v0.18.0.
 
 ## Versioning policy
 
@@ -53,7 +53,7 @@ new features, **patch** for binding-only fixes; tag the repo `v<version>` per pu
 | v0.18.0 options: per-image vision token cap (`MaxVisionTokensPerImage`), Metal residency (`EnableMetalResidencySet`), per-conversation speculative decoding (`LiteRtConversationOptions.EnableSpeculativeDecoding`) | ✅ (1.3.0) |
 | Model download and update (`LiteRtModelSync.CreatePlanAsync`/`UpdateAsync`, `LiteRtModelSyncSource.FromHttp`; v0.20.0 `c/model_sync.h`): plan and differential update of a `.litertlm` file over HTTP range requests, reusing the sections whose SHA-256 hashes match. **Experimental** (`LITERTLM003`). Wrapped: the options (pinned to the native defaults: threshold 0.80, no up-front delete, disk check on), the plan and its getters and summary, `update`, and the range writer. Left out: the cache manager (`cache_sync`, its result and `set_allow_offline_fallback`; declared and tested at the C level only), and the options as public settings. Measured on win-x64, and in part on an Android x86_64 emulator; the published Hugging Face files checked on November 25, 2026 had no section hashes, so every update of them is a full download; the Gemma 4 E2B file rebuilt on December 14, 2026 has them (see the watchlist). See [model-sync.md](model-sync.md) | ✅ (1.4.0, experimental) |
 | KV overflow guard (`LiteRtContextOverflowException`): sends clamp their reply to the remaining context and throw instead of overflowing the KV cache. Armed by an explicit `MaxNumTokens`; pure binding, no new native surface. Same-turn signals: `LiteRtConversation.IsContextFull` (true exactly when the next send would throw) and `LastReplyReachedContextLimit` (1.4.0) → `ChatFinishReason.Length` in the MEAI client, overriding `ToolCalls` on a full conversation. `Length` does not always mean the conversation is over: after a clamped reply with thinking, the runtime removes the thinking from the context and the thread can continue (v0.20.0, win-x64 CPU and GPU). Built after an unguarded overflow corrupted native memory and crashed the process on a later call (heap corruption + deferred `0xC0000005`/`0xC0000374` crash — found by a downstream consumer app, 2026-07-13, in a stateful tool loop). With v0.20.0 and the guard off, no crash was seen on win-x64 CPU or GPU: a reply stops at `MaxNumTokens` and the next send is rejected, but a prefill that does not fit leaves every later send of that conversation failing with `INTERNAL`. **Done 2026-07-15** | ✅ |
-| Raw sessions: `LiteRtSession` (`LiteRtEngine.CreateSession`, `LiteRtSessionOptions`, `LiteRtSessionState`): prefill and decode of text you write, no template; blocking, async, and streamed decode; cancel; a state machine that refuses the calls the runtime mishandles. Experimental, behind `[Experimental("LITERTLM001")]`: `SaveCheckpoint`, `RewindTo`, `Reset`, and `LiteRtSessionCheckpoint`; `RewindTo` and `Reset` also accept a session whose context filled or whose prefill failed (recovery measured after full contexts and prefills whose input did not fit). Text scoring is not wrapped (see the Raw Session API row below). See [sessions](sessions.md) | ✅ (1.4.0, not yet published) |
+| Raw sessions: `LiteRtSession` (`LiteRtEngine.CreateSession`, `LiteRtSessionOptions`, `LiteRtSessionState`): prefill and decode of text you write, no template; blocking, async, and streamed decode; cancel; a state machine that refuses the calls the runtime mishandles. Experimental, behind `[Experimental("LITERTLM001")]`: `SaveCheckpoint`, `RewindTo`, `Reset`, and `LiteRtSessionCheckpoint`; `RewindTo` and `Reset` also accept a session whose context filled or whose prefill failed (recovery measured after full contexts and prefills whose input did not fit). Text scoring is not wrapped (see the Raw Session API row below). See [sessions](sessions.md) | ✅ (1.4.0) |
 
 Known constraints (documented in the README):
 
@@ -73,7 +73,7 @@ library).
 
 ## C API coverage (audit 2026-10-06, headers v0.18.0)
 
-> **v0.20.1 (1.4.0, not yet published):** C API 1.0.0 (v0.19.0) and 1.1.0 (v0.20.0) changed most
+> **v0.20.1 (1.4.0):** C API 1.0.0 (v0.19.0) and 1.1.0 (v0.20.0) changed most
 > signatures to a status return with out pointers, including the chunk getters (`stream_chunk_get_text`,
 > `stream_chunk_is_final`, `stream_chunk_get_error`), and removed `litert_lm_get_last_error_code`. The
 > stream callback typedef, `(callback_data, const LiteRtLmStreamChunk*)`, is the same as in v0.18.0. `c/model_sync.h` is new; there are seven public headers in all, and the
@@ -83,14 +83,14 @@ library).
 > |---|---|
 > | Exported on ELF and PE | 242 |
 > | Exported in the Mach-O builds (the extra one, `embedding_engine_settings_set_apple_coreai_compute_unit`, is in no public header) | 243 |
-> | Declared by the binding (distinct) | 203 |
+> | Declared by the binding (distinct) | 209 |
 >
-> Functions added since v0.18.0 that the binding doesn't declare include the speculative decoding config (`speculative_decoding_config_create`,
-> `_delete`, `_set_mode`, `_set_lenience`, `engine_settings_set_speculative_decoding_config` and
-> `session_config_set_speculative_decoding_config`), so the `Adaptive` mode and the lenience factor are not
-> available; `engine_settings_set_selected_signatures` (C API 1.1.0); and `session_clone` (C API 1.0.0).
-> `EnableSpeculativeDecoding` still goes through the two on/off setters that C API 1.0.0 deprecated,
-> `engine_settings_set_enable_speculative_decoding` and `session_config_set_enable_speculative_decoding`.
+> Functions added since v0.18.0 that the binding doesn't declare include
+> `engine_settings_set_selected_signatures` (C API 1.1.0) and `session_clone` (C API 1.0.0). The speculative
+> decoding config (`speculative_decoding_config_create`, `_delete`, `_set_mode`, `_set_lenience`,
+> `engine_settings_set_speculative_decoding_config` and `session_config_set_speculative_decoding_config`) is
+> declared and used: `EnableSpeculativeDecoding` and `SpeculativeDecoding` both go through it. The two on/off
+> setters that C API 1.0.0 deprecated stay declared and are called only by the ABI tests.
 >
 > The audit below and its per-header counts describe the v0.18.0 headers.
 
@@ -121,7 +121,7 @@ metadata (19 of 21). Per header: `engine.h` 83/110, `conversation.h` 38/38, `emb
 - The raw Session API (14: `engine_create_session`, the `session_*` calls including the checkpoint/rewind
   trio, and `session_config_set_apply_prompt_template`), responses introspection (10), the raw-FD engine
   load (#3139 kills the process on Windows when the caller does not share the DLL's CRT) and the NPU
-  dispatch dir (NPU is unsupported on our side). 1.4.0 (LiteRT-LM v0.20.1, not yet published) declares 16
+  dispatch dir (NPU is unsupported on our side). 1.4.0 (LiteRT-LM v0.20.1) declares 16
   session and responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session API row below.
 - Embedding engine (11): the image and audio inputs (`set_vision_tokens_per_image` on the settings and
   the options, `set_audio_num_threads`) wait for multimodal embeddings; the three dispatch-lib-dir setters
@@ -167,7 +167,7 @@ parameters), which is why the managed assembly requires same-version natives fro
 
 The v0.14.0 audit below is kept for history (denominators are the 109-function header). The
 remaining 25 unbound functions are unchanged: the raw Session API (13), responses introspection
-(10), the raw-FD engine load, and the NPU dispatch dir. (1.4.0, not yet published, declares 16 session and
+(10), the raw-FD engine load, and the NPU dispatch dir. (1.4.0 declares 16 session and
 responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session API row below.)
 
 ### High value (user-facing features)
@@ -178,7 +178,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
 | ✅ Extra context | `conversation_config_set_extra_context` | **Done 2026-06-16** (`LiteRtConversationOptions.EnableThinking` for Gemma reasoning mode + raw `ExtraContext` escape hatch). Both samples expose a thinking toggle; pairs with the KV-cache thinking filter below. |
 | ✅ Conversation clone | `conversation_clone` | **Done 2026-06-16** (`LiteRtConversation.Clone()` → independent conversation duplicating the prefilled KV-cache state; throws `LiteRtException` when the engine/backend returns `Unimplemented`). NOT CPU-only — verified on gemma-4-E2B on both CPU and win-x64 GPU (WebGPU): the clone copies the parent's token count, advances on its own, and leaves the parent untouched. See [conversation-state.md](conversation-state.md). |
 | ✅ Engine cache dir | `engine_settings_set_cache_dir` | **Done 2026-06-15** (`LiteRtEngineOptions.CacheDir`, + `CacheDisabled`/`CacheInMemory` sentinels). Persistent compiled-shader/weight cache → faster GPU re-init. Cache files are named after the model file's name, modification time and size, not the runtime version: v0.18.0 and v0.20.0 use the same names, and each version rewrites the other's files once (win-x64, CPU and GPU). Within one process the cache key is fixed at the first load of a path: with v0.20.0 an embedding engine returned stale results after its model file was replaced (win-x64 CPU). (Disabling it was the v0.13.1 workaround for speculative decoding on WebGPU, obsolete since v0.14.0.) |
-| ✅ Speculative decoding | `engine_settings_set_enable_speculative_decoding` | **Done 2026-06-15** (`EnableSpeculativeDecoding`). First results (gemma-4-E2B, measured with LiteRT-LM v0.13.1): desktop CPU **regresses** (~0.78×); desktop **WebGPU works** with `CacheDir=CacheDisabled` but doesn't help here (0.85× in a fair cache-off A/B; CPU-sampling fallback) — the disk-cache requirement is an upstream issue, see watchlist; faster accelerators are where upstream expects its ~3× win. **Update (v0.18.0, 2026-10-07):** the cache workaround is gone since v0.14.0; with the default cache desktop CPU runs 0.78× and an RTX 3080 0.52×, and an Adreno 650 ~1.01× (that last figure measured with LiteRT-LM v0.13.1); a model without a drafter fails engine creation; per-conversation override since v0.18.0. See [speculative-decoding.md](speculative-decoding.md). |
+| ✅ Speculative decoding | `engine_settings_set_enable_speculative_decoding` | **Done 2026-06-15** (`EnableSpeculativeDecoding`; 1.4.0 adds `SpeculativeDecoding`, with the `Adaptive` mode and the lenience factor, through `engine_settings_set_speculative_decoding_config`, and deprecates `EnableSpeculativeDecoding`; the lenience factor is experimental, `LITERTLM004`). First results (gemma-4-E2B, measured with LiteRT-LM v0.13.1): desktop CPU **regresses** (~0.78×); desktop **WebGPU works** with `CacheDir=CacheDisabled` but doesn't help here (0.85× in a fair cache-off A/B; CPU-sampling fallback) — the disk-cache requirement is an upstream issue, see watchlist; faster accelerators are where upstream expects its ~3× win. **Update (v0.18.0, 2026-10-07):** the cache workaround is gone since v0.14.0; with the default cache desktop CPU runs 0.78× and an RTX 3080 0.52×, and an Adreno 650 ~1.01× (that last figure measured with LiteRT-LM v0.13.1); a model without a drafter fails engine creation; per-conversation override since v0.18.0. See [speculative-decoding.md](speculative-decoding.md). |
 | ✅ Multimodal messages | `engine_settings_set_max_num_images`, `conversation_optional_args_create/delete/set_visual_token_budget` | **Done 2026-06-17.** `LiteRtAttachment` (`Image`/`ImageFile`/`Audio`/`AudioFile`) + `Send`/`SendMessage`/`SendMessageStreamingAsync` attachment overloads build the content-part wire format (`{"type":"image"\|"audio","blob":<base64>\|"path":<file>}`, byte-verified against `runtime/conversation/.../data_utils.cc`); `LiteRtEngineOptions.VisionBackend`/`AudioBackend` enable the encoders via the already-bound `engine_settings_create`; `LiteRtConversationOptions.VisualTokenBudget` → `optional_args`. **Validated against gemma-4-E2B-it (2026-06-17): vision+audio on CPU across linux-x64/win-x64/osx-arm64 and vision on the osx-arm64 GPU leg (model-tests run 27712370474), plus win-x64 GPU locally.** On a red image the model answered "…a solid, vibrant **red** color", and it transcribed a real spoken 5→0 countdown as "Five, four, three, two, one, zero." Token cost with v0.20.0 (win-x64, gemma-4-E2B): the red PNG takes the prefill from 28 to 288 tokens on CPU and on GPU, and the countdown from 35 to 163 tokens (audio on CPU). Vision runs on GPU. **Gemma 4's audio sub-model is CPU-constrained** (`audio_backend="gpu"` → `engine_create` fails with "Audio backend constraint mismatch. Model requires one of [cpu]") — a model property, not a platform one (the model-tests macOS GPU leg confirms the same skip), so MAUI runs audio on CPU when the main backend is GPU. MAUI Chat tab gains 📷/🎵 attach buttons + a modality label (gated on model capability). `set_max_num_images` is bound for Kotlin-binding parity but legacy-only per the header. |
 | ✅ LoRA adapters | `engine_settings_set_lora_rank`, `set_supported_lora_ranks`, `set_audio_lora_rank`, `set_supported_audio_lora_ranks`, `session_config_set_lora_path`, `session_config_set_audio_lora_path` | **Done 2026-07-10** (`LiteRtEngineOptions.LoraRank`/`SupportedLoraRanks`/`AudioLoraRank`/`SupportedAudioLoraRanks` + `LiteRtConversationOptions.LoraPath`/`AudioLoraPath`). The adapter file is opened when the conversation is created, so a bad path fails fast with `LiteRtException`. Requires a LoRA-enabled model; the supported-ranks lists are only honored on the GPU (Artisan) backend. **Validated on v0.18.0 (2026-10)** against upstream's LoRA test bundle and two rank-32 adapters: an adapter changes generation, and v0.18.0 applied it to every conversation of the engine. With v0.20.0 (win-x64 CPU, the same test bundle and its rank-32 adapter) an adapter applies to its own conversation only: a conversation without an adapter answers normally next to one with an adapter, blocking and streamed, and the v0.18.0 failure "No LoRA ID is set" does not occur. The test bundle does not load on GPU, so GPU is not measured (see [engine-tuning](engine-tuning.md#lora-adapters-engine-ranks-and-adapter-paths)). `LoraTextAdapterTests` pins the behavior; `model-tests.yml` downloads the artifacts. |
 | ✅ Tool-call streaming | `conversation_config_set_stream_tool_calls` | **Done 2026-07-10** (`LiteRtConversationOptions.StreamToolCalls` + `LiteRtStreamChunkKind.ToolCallDelta`). Streams the raw, unparsed text of a tool call as the model generates it (incremental progress fragments on the native `tool_call` channel), ahead of the usual complete parsed `ToolCall` chunk. Opt-in, off by default; progress display only, act on the final parsed chunk. |
@@ -189,7 +189,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
 |---|---|---|
 | ✅ Tokenizer surface (16) | `engine_tokenize`, `engine_detokenize`, `engine_get_start_token`, `engine_get_stop_tokens`, `tokenize_result_*` (3), `detokenize_result_*` (2), `token_union_*` (4), `token_unions_*` (3) | **Done 2026-06-19.** `LiteRtEngine.Tokenize(text)` → `int[]` and `Detokenize(ReadOnlySpan<int>)` → `string` run the model's own tokenizer with no inference (exact prompt budgeting against `MaxNumTokens`); `GetStartToken()`/`GetStopTokens()` expose the configured BOS/EOS tokens as `LiteRtTokenUnion` (a literal `Text` string or a sequence of `Ids`, per `Kind`). All 16 functions bound; result/union objects wrapped in SafeHandles, the `const int*`/`char*` views copied out before disposal. Validated on win-x64 CPU with gemma-4-E2B-it (round-trip, deterministic+monotone counts, non-empty stop tokens). |
 | ✅ Benchmark API (11) | `engine_settings_enable_benchmark`, `conversation_get_benchmark_info`, `benchmark_info_*` (9) | **Done 2026-06-15** (`EnableBenchmark` → `LiteRtConversation.GetBenchmarkInfo()`). Prefill/decode tok/s, time-to-first-token, init time. Surfaced in both samples' gauges + the speculative-decoding A/B test. Per-turn getters guarded: the binding reads a turn only after confirming the turn count is > 0 (v0.20.0 rejects an index past the last turn with `OUT_OF_RANGE`; v0.18.0 returned 0 without an error). |
-| ✅ KV-cache thinking filter | `conversation_config_set_filter_channel_content_from_kv_cache` | **Done 2026-06-16** (`LiteRtConversationOptions.FilterThinkingFromKvCache`). Drops thinking-channel tokens from the KV cache so a long reasoning block does not consume the context window; companion to `EnableThinking`. Setting it is optional: with v0.20.0 the runtime already leaves the thinking out of the context when the property is left unset (win-x64 CPU, gemma-4-E2B: 339 tokens in the context after a 966-token reply with 668 thinking tokens). |
+| ✅ KV-cache thinking filter | `conversation_config_set_filter_channel_content_from_kv_cache` | **Done 2026-06-16** (`LiteRtConversationOptions.FilterThinkingFromKvCache`; 1.4.0 adds `KeepThinkingInContext`, which sends `false` and keeps the reasoning in the context). Drops thinking-channel tokens from the KV cache so a long reasoning block does not consume the context window; companion to `EnableThinking`. Setting it is optional: with v0.20.0 the runtime already leaves the thinking out of the context when the property is left unset (win-x64 CPU, gemma-4-E2B: 339 tokens in the context after a 966-token reply with 668 thinking tokens). |
 | ✅ Prompt debugging | `conversation_render_message_to_string` | **Done 2026-06-20** (`LiteRtConversation.RenderMessage(text)` + raw `RenderMessageRaw(json)`). Returns the exact templated prompt a message would produce, without sending (KV cache untouched). Pairs with the tokenizer: render → `Tokenize` → exact per-turn cost including the chat template. The returned native string is conversation-owned (valid until the next render), copied out immediately. Validated on win-x64 CPU with gemma-4-E2B-it. |
 | ✅ Engine tuning | `engine_settings_set_prefill_chunk_size`, `set_parallel_file_section_loading`, `set_activation_data_type` | **Done 2026-06-20** (`LiteRtEngineOptions.PrefillChunkSize` (CPU/dynamic), `ParallelFileSectionLoading` (bool?, default on), `ActivationDataType` (`LiteRtActivationDataType` F32/F16/I16/I8)). CPU prefill chunking, load parallelism, activation precision. Smoke-tested on win-x64 CPU (engine loads + generates with all three applied). |
 | ✅ CPU thread counts (2) | `engine_settings_set_num_threads`, `set_audio_num_threads` | **Done 2026-07-10** (`LiteRtEngineOptions.NumThreads`/`AudioNumThreads`). CPU text / audio executor thread counts (`null` = engine default). CPU-backend only: no-op on non-CPU backends, and the audio one applies only when an audio executor is configured; non-positive values are rejected. See [engine-tuning.md](engine-tuning.md). |
@@ -201,7 +201,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
 
 | Feature | Functions | Notes |
 |---|---|---|
-| ✅ Raw Session API | Used by the public API: `engine_create_session`, `session_config_set_apply_prompt_template` (always off), `session_run_prefill`, `session_run_decode_async`, `session_cancel_process`, `session_delete`; experimental tier: `session_save_checkpoint`, `session_rewind_to_checkpoint`, `session_rewind_to_step` (called only with 0, for `Reset`). Declared only: `session_run_decode` (blocking; a regression test compares it with the async decode) and `session_run_text_scoring`. Not imported: `session_generate_content(_stream)`, `session_get_benchmark_info`, `session_clone`. Bound for conversations but not used for `LiteRtSession`: the session-config LoRA setters (`session_config_set_lora_path`, `session_config_set_audio_lora_path`) and speculative decoding setter (`session_config_set_enable_speculative_decoding`) | **1.4.0, not yet published** (LiteRT-LM v0.20.1): `LiteRtSession` with stable prefill, decode, streaming, and cancel, and the experimental (`LITERTLM001`) `SaveCheckpoint`, `RewindTo`, `Reset`, and `LiteRtSessionCheckpoint`. Measured on win-x64 with gemma-4 E2B, CPU and GPU. **Text scoring is not wrapped:** after a save, a score of a one-token target, and a rewind, the next decode failed with `INVALID_ARGUMENT: Unprocessed token is null.` and the session was unusable, on CPU and GPU; and a score after a rewind that undid a prefill returned a wrong value. Its `input_data_create`/`_delete` are bound since the embedding engine, which takes the same inputs. See [sessions](sessions.md). |
+| ✅ Raw Session API | Used by the public API: `engine_create_session`, `session_config_set_apply_prompt_template` (always off), `session_run_prefill`, `session_run_decode_async`, `session_cancel_process`, `session_delete`; experimental tier: `session_save_checkpoint`, `session_rewind_to_checkpoint`, `session_rewind_to_step` (called only with 0, for `Reset`). Declared only: `session_run_decode` (blocking; a regression test compares it with the async decode) and `session_run_text_scoring`. Not imported: `session_generate_content(_stream)`, `session_get_benchmark_info`, `session_clone`. Bound for conversations but not used for `LiteRtSession`: the session-config LoRA setters (`session_config_set_lora_path`, `session_config_set_audio_lora_path`) and speculative decoding config (`session_config_set_speculative_decoding_config`) | **1.4.0** (LiteRT-LM v0.20.1): `LiteRtSession` with stable prefill, decode, streaming, and cancel, and the experimental (`LITERTLM001`) `SaveCheckpoint`, `RewindTo`, `Reset`, and `LiteRtSessionCheckpoint`. Measured on win-x64 with gemma-4 E2B, CPU and GPU. **Text scoring is not wrapped:** after a save, a score of a one-token target, and a rewind, the next decode failed with `INVALID_ARGUMENT: Unprocessed token is null.` and the session was unusable, on CPU and GPU; and a score after a rewind that undid a prefill returned a wrong value. Its `input_data_create`/`_delete` are bound since the embedding engine, which takes the same inputs. See [sessions](sessions.md). |
 | Responses introspection | `responses_*` | Declared only, for the declarations that the blocking decode and text scoring need: `responses_delete`, `get_num_candidates`, `get_response_text_at`, `get_score_at`, `get_token_length_at`. No public member reads a responses object; the rest of `responses_*` is not imported. |
 | Raw-FD engine load | `engine_settings_create_from_raw_file_descriptor` | **Deferred** (new in v0.14.0). Loads a model from an open file descriptor (mainly Android `content://` scenarios); the path-based `engine_settings_create` covers the desktop/MAUI paths we ship. |
 | ✅ Benchmark fake tokens | `engine_settings_set_num_prefill_tokens`, `set_num_decode_tokens` | **Done 2026-06-20** (`LiteRtEngineOptions.BenchmarkPrefillTokens` / `BenchmarkDecodeTokens`). Synthetic-token benchmarking: the prompt is padded/truncated to the prefill count and decode runs exactly the decode count (ignoring the stop token), so `GetBenchmarkInfo` reports throughput at FIXED counts — content-independent device benchmarking. **Confirmed observable through the Conversation API** (not a benchmark-main-only path): both fields feed `EngineSettings::benchmark_params_`, read by the default `EngineAdvancedImpl`/`SessionAdvanced` (source trace + win-x64 probe: a tiny "Hi" reports 256/64). Setting either also flips benchmark mode on; the reply is not a real answer. |
@@ -209,27 +209,27 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
 
 > Embeddings: v0.18.0 added `c/embedding_engine.h` and `c/model_info.h`; text embeddings and the
 > metadata reader are bound (`LiteRtEmbeddingEngine`, `LiteRtModelInfo`; counts in the coverage audit
-> above). They shipped in 1.3.0 on v0.18.0; 1.4.0 (not yet published) carries them on v0.20.1.
+> above). They shipped in 1.3.0 on v0.18.0; 1.4.0 carries them on v0.20.1.
 > Multimodal embeddings (image and audio inputs) are the open part.
 
 ## Actionable next steps (suggested order)
 
--6. **v0.20.x CYCLE → 1.4.0 (in preparation, not yet published).** 1.4.0 moves the native runtime to
+-6. **v0.20.x CYCLE → 1.4.0.** 1.4.0 moves the native runtime to
    LiteRT-LM v0.20.1 (C API 1.1.0; the work was done on v0.20.0 and the pin moved to the v0.20.1 patch release
    on 2026-12-16), adds raw sessions with experimental checkpoints and experimental model
    sync, and carries the engine-usage changes of pull request #15. Open: (a) android-arm64 on a device with
    the v0.20 libraries; only the x86_64 emulator has run them (v0.20.0). (b) LiteRT-LM#4394 was closed upstream on 2026-11-30 as resolved in v0.20.0: it did not
    reproduce here on the one GPU measured, nor on Google's Apple M4 GPU; the OpenCL backend of Android and
-   `Float16` activations were not measured. (c) The speculative decoding config (`Adaptive` mode, lenience) is not wrapped, and
-   `EnableSpeculativeDecoding` relies on the two setters that C API 1.0.0 deprecated (see the C API coverage
-   note above). (d) The Android packaging check requires error messages of the OpenCL sampler's own source in
+   `Float16` activations were not measured. (c) Closed by (g) below: the speculative decoding config (`Adaptive` mode, lenience) is wrapped, and
+   `EnableSpeculativeDecoding` no longer relies on the two setters that C API 1.0.0 deprecated. (d) The Android packaging check requires error messages of the OpenCL sampler's own source in
    the arm64 library, which shows that the sampler code is linked in, not that it works; a GPU run on a device
    does. Planned for 1.4.0, in a separate pull request: (e) loading a model from a path with non-ASCII
-   characters on Windows on the GPU (see
+   characters on Windows on the GPU: done, with the cache folder and the embedding engine too (see
    [Model and cache paths on Windows](engine-tuning.md#model-and-cache-paths-on-windows)); (f) an option to keep a reply's
-   reasoning in the context (`FilterThinkingFromKvCache = false` has no effect); (g) speculative decoding
+   reasoning in the context (`FilterThinkingFromKvCache = false` has no effect): done,
+   `LiteRtConversationOptions.KeepThinkingInContext`; (g) speculative decoding
    through the configuration object of C API 1.0.0 (`Adaptive` mode, lenience) instead of the two deprecated
-   setters, which closes (c). To check at the next repin, changes on upstream's main branch as of
+   setters, which closes (c): done, `SpeculativeDecoding` on the engine and conversation options. `EnableSpeculativeDecoding` is deprecated since 1.4.0 (`[Obsolete]`, a compiler warning); the release that removes it is not decided. To check at the next repin, changes on upstream's main branch as of
    2026-11-27: the C API version still reads 1.1.0 although functions were added, so the binding's version
    check couldn't tell an older library from a newer one if the binding imported them; the Linux and Android
    libraries get the SONAME `liblitert-lm.so`, which matters for the renaming in `package-elf.sh`; the
@@ -595,7 +595,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
    landed the new C-API surface**: LoRA adapters, CPU thread counts, per-send max-output-tokens,
    tool-call streaming and preface rendering, taking coverage to **84/109**. FD-based load
    (`engine_settings_create_from_raw_file_descriptor`, mainly Android `content://`) is the one
-   deferred item left. 1.4.0 (not yet published) declares 16 session and responses functions and wraps 9 of
+   deferred item left. 1.4.0 declares 16 session and responses functions and wraps 9 of
    them in `LiteRtSession` (see the Raw Session API row above); text scoring and the responses introspection
    stay unwrapped.
    ~~`android-x64` for emulators~~ (1.3.0); Desktop meta-package;
@@ -849,10 +849,13 @@ states are as of 2026-10-12.
   a sampler no longer gives the argmax reply; it records section hashes, so model sync reports an identical
   local file as up to date; it declares GPU as an audio backend next to CPU, and an engine with audio on the GPU
   loaded and the audio test passed (the earlier file allows audio on CPU only); an open-ended "count and do not stop" prompt is answered with "1", so two context
-  tests got another prompt; the CPU suite takes 36 minutes instead of 21, with the same decode speed, because
-  replies are longer. 1.3.0 (LiteRT-LM v0.18.0) fails to load the rebuilt file on CPU and GPU. CI downloads the
+  tests got another prompt. The suite's duration does not follow the file: in CI the win-x64 CPU step took 39
+  minutes with the earlier file on 2026-11-27, 20 minutes in one run with it on 2026-12-16, and 38 to 41 minutes
+  in four runs with the rebuilt file; locally one CPU run with the rebuilt file took 36 minutes and the next 21,
+  as with the earlier file, at the same decode speed. 1.3.0 (LiteRT-LM v0.18.0) fails to load the rebuilt file on CPU and GPU. CI downloads the
   rebuilt file from a pinned revision. The figures in the docs come from the earlier file. The rebuilt E4B
-  file was not run. The MAUI sample downloads from `main`, so it gets the rebuilt files. Before the rebuild, the
+  file loaded and answered on CPU and GPU with v0.20.1 (win-x64; the test suite was not run with it), and 1.3.0 fails to
+  load it too; 1.3.0 loads both files from the revision before the rebuild (the README gives the links). The MAUI sample downloads from `main`, so it gets the rebuilt files. Before the rebuild, the
   base files were unchanged since our first download; the 2026-08-31 E2B commit only added a Tensor G6 variant. **EmbeddingGemma 2** bundles appeared
   on litert-community (text 270M, text-vision 440M, multimodal 740M, NPU variants per SoC).
 

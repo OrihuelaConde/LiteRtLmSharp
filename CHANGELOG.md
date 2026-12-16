@@ -6,11 +6,12 @@ LiteRT-LM native version it wraps (see the compatibility table in the [README](R
 managed `LiteRtLmSharp` package and every `LiteRtLmSharp.runtime.<rid>` package share one version and
 are published together.
 
-## [Unreleased]
+## [1.4.0] — 2026-12-16
 
 This release moves the native runtime from LiteRT-LM v0.18.0 to v0.20.1, adds raw prefill-and-decode sessions
 with experimental checkpoints, and adds experimental model downloads and updates. No public member of 1.3.0 is
 removed or changed, but some runtime behaviour changes can break code that relied on 1.3.0: see **Changed**.
+`EnableSpeculativeDecoding` is deprecated and now compiles with a warning: see **Deprecated**.
 The engine-usage changes come from a contribution by @DimQ1
 ([#15](https://github.com/OrihuelaConde/LiteRtLmSharp/pull/15)), who measured where the engine-usage API fell
 short for an application that shares one model between live translation, chat and background jobs.
@@ -86,14 +87,32 @@ later release. The C# compiler reports each use as an error until you suppress t
   a reply with thinking, the runtime records its refill of the context as a second prefill turn of the same send,
   so `LastPrefillTokenCount` and `LastPrefillTokensPerSecond` then describe that refill, not the message.
   `UsageDetails.InputTokenCount` in `LiteRtLmSharp.Extensions.AI` reads the new value.
+- **`LiteRtConversationOptions.KeepThinkingInContext`** keeps a reply's reasoning in the context, so later turns
+  are generated with it in view; whether a later reply uses it is up to the model and wasn't measured. Without
+  the option the runtime removes the reasoning when the reply ends, as before.
+  The reasoning then counts against the context: after a 316-token reply with reasoning to a 33-token message,
+  the token count was 349 with the option and 57 without it (gemma-4 E2B, win-x64, CPU and GPU). It can't be
+  combined with `FilterThinkingFromKvCache`. A `LiteRtChatClient` takes it from its conversation template.
+- **Speculative decoding modes and lenience.** `LiteRtEngineOptions.SpeculativeDecoding` and
+  `LiteRtConversationOptions.SpeculativeDecoding` take a `LiteRtSpeculativeDecodingOptions`: `Mode` (`Off`, `On`
+  or `Adaptive`, which speculates only while the runtime measures it to be faster) and `Lenience`, from 0 to 1,
+  which accepts drafted tokens that fail the exact test and so trades quality for speed. With gemma-4 E2B on
+  win-x64, lenience 1 decoded at 47 to 50 tokens per second on the CPU and 250 to 257 on an RTX 3080, against 27
+  to 28 and 137 to 140 without speculative decoding, and changed the reply. `Lenience` is experimental
+  (`LITERTLM004`): LiteRT-LM's C API header warns that any value above 0 gives up the quality guarantee of
+  speculative decoding. These options replace `EnableSpeculativeDecoding` (see **Deprecated**). See
+  [Modes and lenience](https://orihuelaconde.github.io/LiteRtLmSharp/speculative-decoding.html#modes-and-lenience).
 
 ### Changed
 
 - **Native binaries are LiteRT-LM v0.20.1** (from v0.18.0), still Google's official prebuilts. v0.20.1 is a
   patch release of v0.20.0 with the same C API. Where these notes and the docs name v0.20.0, the behaviour was
   measured on v0.20.0, with the Gemma 4 files published before December 14, 2026; the test suite passes on
-  v0.20.1, with the Gemma 4 E2B file from before and from after that date (win-x64). This runtime loads the Gemma 4 E2B file that
-  litert-community rebuilt on December 14, 2026; 1.3.0 fails to load that file on CPU and GPU. Each runtime
+  v0.20.1, with the Gemma 4 E2B file from before and from after that date (win-x64). This runtime loads the Gemma 4
+  E2B and E4B files that litert-community rebuilt on December 14, 2026; 1.3.0 fails to load them on CPU and GPU,
+  and keeps loading the files from before the rebuild (see
+  [Gemma 4 files and LiteRtLmSharp 1.3.0](https://github.com/OrihuelaConde/LiteRtLmSharp#gemma-4-files-and-litertlmsharp-130)
+  in the README). Each runtime
   package carries Google's library for its platform, unchanged apart from the name; the win-x64 package also
   carries the DirectX Shader Compiler pair (`dxcompiler.dll`, `dxil.dll`) for the GPU backend. The C API moved
   to version 1.1.0: every function that can fail returns a status code and writes its result through out
@@ -105,8 +124,8 @@ later release. The C# compiler reports each use as an error until you suppress t
   that exists but can't be opened, for example one that another handle holds locked, reports `Unknown`
   (`Failed to open`), where 1.3.0 reported `Internal`.
 
-  A conversation that leaves
-  `LiteRtConversationOptions.EnableSpeculativeDecoding` unset keeps the engine setting: the runtime does this
+  A conversation that sets no speculative decoding mode (`SpeculativeDecoding` and the deprecated
+  `EnableSpeculativeDecoding` both unset) keeps the engine setting: the runtime does this
   itself, so the binding no longer passes the setting to such a conversation (win-x64, CPU and GPU,
   gemma-4 E2B).
 
@@ -138,7 +157,7 @@ later release. The C# compiler reports each use as an error until you suppress t
     The runtime leaves the thinking out whatever `LiteRtConversationOptions.FilterThinkingFromKvCache` says:
     its native default drops channel content, and the binding sends the setting only for `true`, so `false`
     doesn't keep the thinking in the context (CPU, gemma-4 E2B). The 1.3.0 docs described the filter as off
-    unless the option was set.
+    unless the option was set. To keep the thinking, set the new `KeepThinkingInContext`.
   - **A send ends with a native token-count read that can wait for other generations on the engine.** A
     stream that runs to its end now waits for the runtime to finish the turn before its loop ends, as a
     blocking send does. If that wait fails, the conversation counts as cancelled (`IsCancelled`). Every
@@ -258,6 +277,17 @@ later release. The C# compiler reports each use as an error until you suppress t
   over one engine run one generation at a time. An open stream counts until you read it to the end or dispose it,
   so calling another client over the same engine from inside the loop that reads the stream waits forever.
 
+### Deprecated
+
+- **`EnableSpeculativeDecoding`**, on `LiteRtEngineOptions` and on `LiteRtConversationOptions`. LiteRT-LM
+  replaced its on/off setting with a configuration object, and `SpeculativeDecoding` follows it. The property
+  keeps working in this release, with the same behaviour, and will be removed in a later one. Each use now gets
+  compiler warning CS0618, which fails a build that treats warnings as errors. Replace
+  `EnableSpeculativeDecoding = true` with `SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.On }`,
+  and `false` on a conversation with `Mode = LiteRtSpeculativeDecodingMode.Off`, or suppress the warning. Setting
+  both is allowed when they agree on whether speculation is on; a contradiction throws `ArgumentException`. See
+  [Migrating from EnableSpeculativeDecoding](https://orihuelaconde.github.io/LiteRtLmSharp/speculative-decoding.html#migrating-from-enablespeculativedecoding).
+
 ### Removed
 
 - **The fallbacks for native libraries that lack an entry point.** The C API version check refuses such a
@@ -275,10 +305,14 @@ later release. The C# compiler reports each use as an error until you suppress t
   no longer leaves its new conversation in the store. The caller never received that conversation's id.
 - **`LiteRtModelInfo.DefaultSampler` with values that aren't finite.** It is `null` when the model file declares
   a sampler with an infinite top-p or temperature, as it already was for NaN.
-- **Paths with non-ASCII characters on Windows are documented.** A cache folder whose path has non-ASCII
-  characters makes `LiteRtEngine.Load` fail, and a model path with non-ASCII characters fails `Load` on the GPU
-  and loads on the CPU without a usable compiled cache (measured with ANSI code page 1252; the same with
-  v0.18.0). The docs didn't mention it. See
+- **Models and cache folders in paths with non-ASCII characters on Windows.** In 1.3.0, with a model in a folder
+  such as `C:\Users\José`, a chat engine failed to load on the GPU, loaded on the CPU without a usable
+  compiled cache, and failed with a cache folder in such a path (ANSI code page 1252); the docs didn't mention
+  it. `LiteRtEngine.Load` and `LiteRtEmbeddingEngine.Load` now give the runtime an ASCII spelling of those
+  paths: a folder's 8.3 short path, or a DOS device name that exists while the engine is alive. Measured on
+  win-x64 with LiteRT-LM v0.20.1, CPU and GPU: a chat engine (Qwen3-0.6B) loads, writes its cache and reuses it
+  with such a model folder, model file name or cache folder, and an embedding engine (EmbeddingGemma 2), which
+  had the same failure with v0.20.1, does with such a model folder. See
   [Model and cache paths on Windows](https://orihuelaconde.github.io/LiteRtLmSharp/engine-tuning.html#model-and-cache-paths-on-windows).
 - **The license notices include Dawn.** `THIRD-PARTY-NOTICES.md` reproduces the license of Dawn, which includes
   Tint, and names SPIRV-Tools, for the win-x64, linux-x64, linux-arm64 and osx-arm64 packages.

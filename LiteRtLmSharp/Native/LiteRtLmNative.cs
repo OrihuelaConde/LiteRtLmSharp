@@ -291,6 +291,45 @@ internal static unsafe partial class LiteRtLmNative
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial LiteRtStatusCode litert_lm_session_config_set_audio_lora_path(nint config, string audio_lora_path);
 
+    /// <summary>Allocates a speculative decoding config with every field unset (C API 1.0.0). A field left
+    /// unset on a session inherits the engine's value; on the engine it takes the runtime default (mode Off,
+    /// lenience 0). Caller frees <paramref name="out_config"/> with
+    /// <see cref="litert_lm_speculative_decoding_config_delete"/>; it is NULL on failure.</summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial LiteRtStatusCode litert_lm_speculative_decoding_config_create(nint* out_config);
+
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial void litert_lm_speculative_decoding_config_delete(nint config);
+
+    /// <summary>Sets the mode (0 Off, 1 On, 2 Adaptive). An invalid mode returns INVALID_ARGUMENT and leaves
+    /// the config unchanged.</summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial LiteRtStatusCode litert_lm_speculative_decoding_config_set_mode(nint config, int mode);
+
+    /// <summary>Sets the lenience factor of the acceptance test, in [0, 1]. A value outside the range or NaN
+    /// returns INVALID_ARGUMENT and leaves the config unchanged.</summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial LiteRtStatusCode litert_lm_speculative_decoding_config_set_lenience(nint config, float lenience);
+
+    /// <summary>Sets the default speculative decoding config of the engine's sessions. The config is copied;
+    /// it replaces any config set before, including the mode the deprecated on/off setter wrote.</summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial LiteRtStatusCode litert_lm_engine_settings_set_speculative_decoding_config(
+        nint settings, nint speculative_decoding_config);
+
+    /// <summary>Sets the speculative decoding config of a session, which overrides the engine's field by
+    /// field. The config is copied; it replaces any config set before, including the mode the deprecated
+    /// on/off setter wrote.</summary>
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial LiteRtStatusCode litert_lm_session_config_set_speculative_decoding_config(
+        nint config, nint speculative_decoding_config);
+
     /// <summary>Per-session speculative decoding. Unset = inherit the engine setting; true on an engine
     /// created without it lazily loads the MTP drafter on the session's first request; false disables it
     /// for this session even when the engine enables it. Deprecated in C API 1.0.0 in favor of

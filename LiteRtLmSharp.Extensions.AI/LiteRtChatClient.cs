@@ -117,8 +117,10 @@ public sealed class LiteRtChatClient : IChatClient
     /// <see cref="ChatOptions"/> does not surface (e.g. <see cref="LiteRtConversationOptions.SystemMessage"/>,
     /// <see cref="LiteRtConversationOptions.LoraPath"/> / <see cref="LiteRtConversationOptions.AudioLoraPath"/>,
     /// <see cref="LiteRtConversationOptions.StreamToolCalls"/>, <see cref="LiteRtConversationOptions.VisualTokenBudget"/>,
-    /// <see cref="LiteRtConversationOptions.FilterThinkingFromKvCache"/>, <see cref="LiteRtConversationOptions.ExtraContext"/>,
-    /// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/>,
+    /// <see cref="LiteRtConversationOptions.FilterThinkingFromKvCache"/>, <see cref="LiteRtConversationOptions.KeepThinkingInContext"/>,
+    /// <see cref="LiteRtConversationOptions.ExtraContext"/>,
+    /// <see cref="LiteRtConversationOptions.SpeculativeDecoding"/> (and the deprecated
+    /// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/>),
     /// and a session-default <see cref="LiteRtConversationOptions.MaxOutputTokens"/>) — apply to every call, while
     /// any value the per-call <see cref="ChatOptions"/> supplies (sampler, thinking, constrained decoding, tools,
     /// system message) wins. See <see cref="LiteRtChatMapping.ToConversationOptions"/> for the full merge rules.
@@ -831,7 +833,7 @@ public sealed class LiteRtChatClient : IChatClient
     /// reply used all of it (<see cref="LiteRtConversation.LastReplyReachedContextLimit"/>), the turn carries
     /// <see cref="ChatFinishReason.Length"/> — deliberately OVERRIDING <see cref="ChatFinishReason.ToolCalls"/>,
     /// because a reply cut at the context limit, tool call included, is not one to continue as is; Length is
-    /// the caller's same-turn cue. After a reply with thinking the runtime removes the thinking from the KV
+    /// the caller's same-turn cue. After a reply with thinking the runtime by default removes the thinking from the KV
     /// cache, so the context can have room again and the next send works. Returns <c>null</c> (leave the
     /// content-derived reason) otherwise.
     /// </summary>

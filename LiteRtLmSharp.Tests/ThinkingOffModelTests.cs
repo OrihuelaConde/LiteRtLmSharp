@@ -284,7 +284,8 @@ public sealed class ThinkingOffOwnEngineModelTests(ITestOutputHelper output)
         {
             using LiteRtConversation conv = engine.CreateConversation(new LiteRtConversationOptions
             {
-                EnableThinking = true, MaxOutputTokens = 512, Sampler = Argmax, EnableSpeculativeDecoding = true,
+                EnableThinking = true, MaxOutputTokens = 512, Sampler = Argmax,
+                SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.On },
             });
             conv.SuppressThinkingChannelWhenThinkingOff = suppress;
             string arm = suppress ? "suppressed" : "control";

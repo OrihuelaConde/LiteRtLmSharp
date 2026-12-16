@@ -56,7 +56,8 @@ public enum LiteRtSamplerType
 /// </para>
 /// <para>
 /// <b>With speculative decoding.</b> Measured on LiteRT-LM v0.20.0 (gemma-4 E2B, win-x64) with
-/// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/> on:
+/// speculative decoding in mode On with lenience 0 for the conversation
+/// (<see cref="LiteRtConversationOptions.SpeculativeDecoding"/>):
 /// </para>
 /// <list type="bullet">
 /// <item>CPU: a sampled reply follows the seed (seeds 7, 8 and 9 give three different replies), and an argmax

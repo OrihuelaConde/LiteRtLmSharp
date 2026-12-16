@@ -71,7 +71,7 @@ created: right after `CreateConversation` the history is queued but not in the c
 
 `ToMessage()` keeps the assistant's tool calls so a function-calling conversation restores correctly,
 and it **drops the reasoning ("thinking") trace** on purpose. Replaying a long thinking block would
-re-consume the context window for no benefit, which is the same reason the runtime keeps the reasoning
+re-consume the context window for no benefit, which is the same reason the runtime by default keeps the reasoning
 out of the KV cache after each reply (see [Reasoning mode](chat.md#reasoning-mode-thinking)). Pass
 `ToMessage(includeToolCalls: false)` if you want text only.
 
@@ -230,8 +230,8 @@ A failure other than a cut leaves this block with the exception, so dispose `cha
   needs a conversation that has completed a send (see [Clone a conversation](#clone-a-conversation)).
 - **Inline attachments are copied.** The clone copies the message history, so an inline image or audio is copied
   once per clone. A file-path attachment avoids that. This cost was not measured.
-- **Earlier reasoning leaves the KV cache.** The runtime removes the reasoning from the KV cache right after
-  each reply. After a 966-token reply that held 668 thinking tokens, the conversation held 339 tokens
+- **Earlier reasoning leaves the KV cache.** By default, the runtime removes the reasoning from the KV cache right after
+  each reply (`KeepThinkingInContext` keeps it). After a 966-token reply that held 668 thinking tokens, the conversation held 339 tokens
   (LiteRT-LM v0.20.0, win-x64, CPU, gemma-4 E2B). A clone taken after such a reply holds the same token
   count, without the reasoning (CPU, gemma-4 E2B). The replies a clone generates later were not measured, and
   neither was the GPU. In LiteRT-LM v0.20.0 the runtime removes the reasoning with a rewind to the point before

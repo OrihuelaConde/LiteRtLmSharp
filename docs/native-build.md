@@ -51,7 +51,7 @@ the packaging steps are the same for both. What each job does, per platform:
 
 | RID | Library (zip path / wheel) | Shipped as | Checks before packaging |
 |---|---|---|---|
-| linux-x64 | `lib/linux_x86_64/liblitert-lm.so` / `manylinux_*_x86_64` wheel | `libLiteRtLm.so` | x86-64 ELF; ≥ 203 `litert_lm_*` exports (the number the binding declares) incl. `litert_lm_get_api_version` and the engine/stream entry points; no `libLiteRt*` companion dependency; fails when the library lists `libvulkan.so.1` as a dependency |
+| linux-x64 | `lib/linux_x86_64/liblitert-lm.so` / `manylinux_*_x86_64` wheel | `libLiteRtLm.so` | x86-64 ELF; ≥ 209 `litert_lm_*` exports (the number the binding declares) incl. `litert_lm_get_api_version` and the engine/stream entry points; no `libLiteRt*` companion dependency; fails when the library lists `libvulkan.so.1` as a dependency |
 | linux-arm64 | `lib/linux_arm64/liblitert-lm.so` / `manylinux_*_aarch64` wheel | `libLiteRtLm.so` | AArch64 ELF; same checks as linux-x64 |
 | android-arm64 | `lib/android_arm64/liblitert-lm.so` / `android_*_arm64_v8a` wheel | `libLiteRtLm.so` | AArch64 ELF; same export check; OpenCL TopK sampler linked in: from C API 1.0.0 the library no longer exports the sampler's entry points, so the check requires three error messages from the sampler's own source, which the v0.20.0 Android libraries carry and the Linux ones don't (the sampler's names are in both, so they prove nothing); this shows that the sampler code is linked, not that it works on a device; 16 KB page alignment (Google Play) |
 | android-x64 | `lib/android_x86_64/liblitert-lm.so` / `android_*_x86_64` wheel | `libLiteRtLm.so` | x86-64 ELF; same checks as android-arm64, except that a missing OpenCL sampler only warns |

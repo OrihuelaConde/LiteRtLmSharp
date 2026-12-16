@@ -723,6 +723,31 @@ public class ExtensionsAiMappingTests
         Assert.True(conv!.StreamToolCalls);
     }
 
+    /// <summary>A template that sets nothing but <see cref="LiteRtConversationOptions.KeepThinkingInContext"/> still
+    /// yields conversation options: the mapping returns null only when nothing at all is set.</summary>
+    [Fact]
+    public void Template_OnlyKeepThinkingInContext_IsNotDropped()
+    {
+        LiteRtConversationOptions? conv = LiteRtChatMapping.ToConversationOptions(
+            [], options: null, new LiteRtConversationOptions { KeepThinkingInContext = true });
+
+        Assert.NotNull(conv);
+        Assert.True(conv!.KeepThinkingInContext);
+    }
+
+    /// <summary>The same for a template that sets nothing but
+    /// <see cref="LiteRtConversationOptions.SpeculativeDecoding"/>.</summary>
+    [Fact]
+    public void Template_OnlySpeculativeDecoding_IsNotDropped()
+    {
+        var speculative = new LiteRtSpeculativeDecodingOptions { Mode = LiteRtSpeculativeDecodingMode.Adaptive };
+        LiteRtConversationOptions? conv = LiteRtChatMapping.ToConversationOptions(
+            [], options: null, new LiteRtConversationOptions { SpeculativeDecoding = speculative });
+
+        Assert.NotNull(conv);
+        Assert.Equal(speculative, conv!.SpeculativeDecoding);
+    }
+
     [Fact]
     public void Template_TemplateOnlyFields_AllFlowThrough()
     {
@@ -733,6 +758,7 @@ public class ExtensionsAiMappingTests
             StreamToolCalls = true,
             VisualTokenBudget = 128,
             FilterThinkingFromKvCache = true,
+            KeepThinkingInContext = true,   // the mapping copies both; CreateConversation rejects the pair
             ExtraContext = """{"user_name":"Alice"}""",
             MaxOutputTokens = 256,   // template's conversation-level output cap = session default
         };
@@ -745,6 +771,7 @@ public class ExtensionsAiMappingTests
         Assert.True(conv.StreamToolCalls);
         Assert.Equal(128, conv.VisualTokenBudget);
         Assert.True(conv.FilterThinkingFromKvCache);
+        Assert.True(conv.KeepThinkingInContext);
         Assert.Equal("""{"user_name":"Alice"}""", conv.ExtraContext);
         Assert.Equal(256, conv.MaxOutputTokens);
     }
@@ -767,11 +794,15 @@ public class ExtensionsAiMappingTests
             ConstraintProvider = LiteRtConstraintProvider.LlGuidance,
             ExtraContext = """{"user_name":"Alice"}""",
             FilterThinkingFromKvCache = true,
+            KeepThinkingInContext = true,   // the mapping copies both; CreateConversation rejects the pair
             StreamToolCalls = true,
             VisualTokenBudget = 70,
             LoraPath = "text.lora",
             AudioLoraPath = "audio.lora",
+#pragma warning disable CS0618 // the mapping has to copy the deprecated flag too
             EnableSpeculativeDecoding = false,
+#pragma warning restore CS0618
+            SpeculativeDecoding = new LiteRtSpeculativeDecodingOptions { Lenience = 0.25f },
         };
 
         LiteRtConversationOptions conv = LiteRtChatMapping.ToConversationOptions([], options: null, template)!;

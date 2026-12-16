@@ -21,4 +21,12 @@ internal static class ExperimentalApis
 
     /// <summary>The guide section on <see cref="ModelSync"/>.</summary>
     public const string ModelSyncUrl = "https://orihuelaconde.github.io/LiteRtLmSharp/model-sync.html#experimental-status";
+
+    /// <summary>The lenience factor of speculative decoding:
+    /// <see cref="LiteRtSpeculativeDecodingOptions.Lenience"/>.</summary>
+    public const string SpeculativeDecodingLenience = "LITERTLM004";
+
+    /// <summary>The guide section on <see cref="SpeculativeDecodingLenience"/>.</summary>
+    public const string SpeculativeDecodingLenienceUrl =
+        "https://orihuelaconde.github.io/LiteRtLmSharp/speculative-decoding.html#experimental-lenience";
 }
