@@ -129,7 +129,7 @@ jobs:
 
   # Model-backed tests against a real .litertlm model on every desktop leg (linux x64 and arm64, win and
   # macOS CPU, plus macOS GPU). Reuses model-tests.yml, which also stays runnable on demand for a single OS. Runs in
-  # parallel with build-test; the ~2.6 GB model is cached across runs.
+  # parallel with build-test; the ~2.5 GB model is cached across runs.
   model-tests:
     name: Model tests
     uses: ./.github/workflows/model-tests.yml

@@ -73,9 +73,12 @@ for an empty one, and the state doesn't change.
 `LiteRtSessionOptions` holds two settings, fixed for the session's lifetime:
 
 - `Sampler`: the sampling settings. For greedy replies, set `Strategy = LiteRtSamplerType.Greedy`. With
-  `null`, the engine's default sampling applies; on Gemma 4 E2B, in the one prompt measured, that default
-  gave the greedy reply. `new LiteRtSamplerParams()` is not the same as `null`: it selects top-p sampling, and
-  its reply differed from the greedy one.
+  `null`, the engine's default sampling applies. On the Gemma 4 E2B file published until December 13, 2026,
+  which declares no sampler, that default gave the greedy reply in the one prompt measured. A file can declare
+  its own sampler, as the Gemma 4 E2B file rebuilt on December 14, 2026 does (see
+  [Read a model's metadata](chat.md#read-a-models-metadata)); a session with `null` on such a file wasn't
+  measured. `new LiteRtSamplerParams()` is not the same as `null`: it selects top-p sampling, and its reply
+  differed from the greedy one.
 - `MaxOutputTokens`: the most tokens one decode generates. See [Cap the reply length](#cap-the-reply-length).
 
 ## Build the prompt text

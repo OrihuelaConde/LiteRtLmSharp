@@ -171,9 +171,12 @@ per-image maximum: `LiteRtEngineOptions.MaxVisionTokensPerImage` when you set it
 (`LiteRtModelInfo.MaxVisionTokenBudget`, 280 on the Gemma 4 E-series). An image send over it fails with
 `LiteRtStatusCode.InvalidArgument`; the binding attaches the budget only to sends that carry an image, so
 text-only sends are unaffected. With a cap below the default size, every image send needs a budget at or
-below the cap. Vision runs on CPU or GPU; some models constrain their audio backend (Gemma 4's audio sub-model requires CPU, so
-`AudioBackend = LiteRtBackend.Gpu` fails engine creation for it on any platform) — keep audio on CPU when the main
-backend is GPU.
+below the cap. Vision runs on CPU or GPU; some models constrain their audio backend. The Gemma 4 files published until
+December 13, 2026 declare CPU as their only audio backend, so `AudioBackend = LiteRtBackend.Gpu` fails engine
+creation for them on any platform: keep audio on CPU when the main backend is GPU. The gemma-4-E2B-it file
+rebuilt on December 14, 2026 declares CPU and GPU for audio, and with it an engine with audio on the GPU loaded
+and took in an audio clip (LiteRT-LM v0.20.1, win-x64; other platforms weren't measured).
+`LiteRtModelInfo.SupportedBackends` shows what a file declares.
 
 A plain `CreateConversation()` can send attachments, and you don't have to set a sampler or output cap.
 The runtime loads the vision encoder only for a conversation created with a conversation configuration, so
@@ -249,19 +252,31 @@ foreach (var (modality, backends) in info.SupportedBackends)
     Console.WriteLine($"{modality}: {string.Join(", ", backends)}");        // Text: cpu, gpu ...
 ```
 
-The metadata is only as complete as the file: every field is optional, and the litert-community builds we
-test with declare few of them. The following values were read with LiteRT-LM v0.20.0 on win-x64:
+The metadata is only as complete as the file: every field is optional, and many litert-community builds
+declare few of them. The following values were read with LiteRT-LM v0.20.0 on win-x64, except where the row
+names another version:
 
 | File | `MaxContextTokens` | Speculative decoding | Inputs | Thinking, tools, default sampler |
 |---|---|---|---|---|
-| gemma-4-E2B-it | 4,096 (dynamic) | Yes | Text, vision, audio | Not declared |
-| gemma-4-E4B-it | 4,096 (dynamic) | Yes | Text, vision, audio | Not declared |
+| gemma-4-E2B-it, as published until December 13, 2026 | 4,096 (dynamic) | Yes | Text, vision, audio | Not declared |
+| gemma-4-E2B-it, rebuilt on December 14, 2026 (read with v0.20.1) | 4,096 (dynamic) | Yes | Text, vision, audio | Thinking and tools declared; sampler TopP, top-k 64, top-p 0.95, temperature 1.0, seed 0 |
+| gemma-4-E4B-it, as published until December 13, 2026 | 4,096 (dynamic) | Yes | Text, vision, audio | Not declared |
 | Phi-4-mini-instruct | 4,096 (static) | No | Text | Not declared |
 | Ministral-3-3B-Instruct | 4,096 (static) | No | Text | Not declared |
 
-So read `false`, `0` or `null` as "not declared", not as "not supported": gemma-4-E2B-it reasons and calls
-tools although its file declares neither. `SupportedBackends` is a declaration too: it repeats what the
-file states.
+So read `false`, `0` or `null` as "not declared", not as "not supported": the earlier gemma-4-E2B-it file
+reasons and calls tools although it declares neither. `SupportedBackends` is a declaration too: it repeats
+what the file states.
+
+A declared sampler changes what a conversation without a `Sampler` decodes. With the earlier gemma-4-E2B-it
+file, such a conversation gave the argmax reply, the same as `Greedy`. With the rebuilt file it gave another
+reply, the same in three conversations in a row (the file's sampler has seed 0), because the runtime applies
+the file's sampler. That was measured with LiteRT-LM v0.20.1 on win-x64, on CPU and GPU. Set `Sampler`
+yourself to decode the same way with either file.
+
+The rebuilt file also declares a minimum runtime version of 0.20.0. LiteRtLmSharp 1.3.0, which carries
+LiteRT-LM v0.18.0, fails to load it on CPU and GPU, with errors about the file's weights and not about the
+version. The rebuilt gemma-4-E4B-it file wasn't read or loaded.
 
 For a language model, `MaxContextTokens` is the context size the metadata sets or, when the metadata sets
 none, the runtime's default of 4,096, capped by the size of a static model graph. So 4,096 can be either a

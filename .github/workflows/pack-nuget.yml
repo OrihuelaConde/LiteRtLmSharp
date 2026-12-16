@@ -33,14 +33,14 @@ on:
 
 env:
   MODEL_FILE: gemma-4-E2B-it.litertlm
-  # Same pinned revision as model-tests.yml (`main` moved to a rebuilt bundle on 2026-12-14).
-  MODEL_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/0cf3bf1bda4b23e529296ca85ea8ba97807e027c/gemma-4-E2B-it.litertlm
+  # Same pinned revision as model-tests.yml (the bundle rebuilt on 2026-12-14).
+  MODEL_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/ee5aff3ceb300961612fa38b314dd4ff8dfabea0/gemma-4-E2B-it.litertlm
   # LFS oid of the file on Hugging Face; also guards against a cached/partial download. Same
   # values as model-tests.yml so both workflows share one model cache entry.
-  MODEL_SHA256: 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+  MODEL_SHA256: 3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415
   # The embedding model for the embeddings smoke leg; same values and cache key as model-tests.yml.
   EMBEDDING_MODEL_FILE: embeddinggemma-2-text-270m.litertlm
-  EMBEDDING_MODEL_URL: https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm/resolve/main/embeddinggemma-2-text-270m.litertlm
+  EMBEDDING_MODEL_URL: https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm/resolve/9be6e8b90982095dc05c2bd162e4b954ee4dbac7/embeddinggemma-2-text-270m.litertlm
   EMBEDDING_MODEL_SHA256: 2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb
 
 jobs:

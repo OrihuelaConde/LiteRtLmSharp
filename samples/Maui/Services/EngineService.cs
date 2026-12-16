@@ -62,9 +62,10 @@ public sealed class EngineService
 
             // Enable the image/audio encoders when the model is multimodal (the Gemma 4 E-series are);
             // null leaves the modality off (text-only models). Vision runs on the main backend (GPU
-            // works). Gemma 4's audio sub-model is CPU-constrained — the model declares "requires one of
-            // [cpu]", so audio=gpu fails engine creation on any platform (verified 2026-06-17) — so run
-            // audio on CPU whenever the main backend is GPU.
+            // works). The Gemma 4 files published until 2026-12-13 allow audio on CPU only — the model
+            // declares "requires one of [cpu]", so audio=gpu fails engine creation on any platform
+            // (verified 2026-06-17) — so run audio on CPU whenever the main backend is GPU. The files
+            // rebuilt on 2026-12-14 declare GPU too; CPU works with both.
             LiteRtBackend? visionBackend = model.SupportsVision ? LiteRtBackend.Parse(backend) : null;
             LiteRtBackend? audioBackend = model.SupportsAudio
                 ? LiteRtBackend.Parse(backend == "gpu" ? "cpu" : backend) : null;

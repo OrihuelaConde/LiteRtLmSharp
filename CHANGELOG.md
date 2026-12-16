@@ -53,8 +53,9 @@ later release. The C# compiler reports each use as an error until you suppress t
   - `LiteRtModelSyncOptions.Progress` receives the running total of bytes received, and `UpdateAsync` returns a
     `LiteRtModelUpdateResult` with `BytesReceived`.
 
-  A section is reused only when both files record section hashes. None of the published model files that were
-  checked records them, so an update of those files downloads the whole file. Every ModelSync type is
+  A section is reused only when both files record section hashes. Of the published model files that were
+  checked, only the `gemma-4-E2B-it.litertlm` rebuilt on December 14, 2026 records them, so an update from an
+  earlier file downloads the whole file. Every ModelSync type is
   experimental: it can change or be removed in a later release, and using it requires suppressing `LITERTLM003`.
   See [Download and update models](https://orihuelaconde.github.io/LiteRtLmSharp/model-sync.html),
   which also covers deleting the compiled cache after you replace a model file.
@@ -90,7 +91,9 @@ later release. The C# compiler reports each use as an error until you suppress t
 
 - **Native binaries are LiteRT-LM v0.20.1** (from v0.18.0), still Google's official prebuilts. v0.20.1 is a
   patch release of v0.20.0 with the same C API. Where these notes and the docs name v0.20.0, the behaviour was
-  measured on v0.20.0; the test suite passes on v0.20.1. Each runtime
+  measured on v0.20.0, with the Gemma 4 files published before December 14, 2026; the test suite passes on
+  v0.20.1, with the Gemma 4 E2B file from before and from after that date (win-x64). This runtime loads the Gemma 4 E2B file that
+  litert-community rebuilt on December 14, 2026; 1.3.0 fails to load that file on CPU and GPU. Each runtime
   package carries Google's library for its platform, unchanged apart from the name; the win-x64 package also
   carries the DirectX Shader Compiler pair (`dxcompiler.dll`, `dxil.dll`) for the GPU backend. The C API moved
   to version 1.1.0: every function that can fail returns a status code and writes its result through out
@@ -278,9 +281,10 @@ later release. The C# compiler reports each use as an error until you suppress t
   v0.18.0). The docs didn't mention it. See
   [Model and cache paths on Windows](https://orihuelaconde.github.io/LiteRtLmSharp/engine-tuning.html#model-and-cache-paths-on-windows).
 - **The license notices include Dawn.** `THIRD-PARTY-NOTICES.md` reproduces the license of Dawn, which includes
-  Tint, and names SPIRV-Tools, for the win-x64, linux-x64, linux-arm64 and osx-arm64 packages. The notices that
-  LiteRT-LM v0.20.1 ships in its iOS framework, from which `THIRD_PARTY_NOTICES.litert-lm.txt` is built, no
-  longer list them.
+  Tint, and names SPIRV-Tools, for the win-x64, linux-x64, linux-arm64 and osx-arm64 packages.
+  `THIRD_PARTY_NOTICES.litert-lm.txt`, in every runtime package, is now built from the license list that
+  LiteRT-LM v0.20.1 ships for its Linux, Windows, Android and macOS libraries, plus the list in its iOS
+  framework. In 1.3.0 it was built from the iOS framework's list alone, which no longer names Dawn.
 - **Disposing an engine before its conversations no longer frees the native engine under them.** Each
   conversation now keeps its engine's native object alive, so the native engine and its one-engine slot are
   released when the last conversation is disposed. Before, a conversation disposed or finalized after its

@@ -41,8 +41,11 @@ public enum LiteRtSamplerType
 /// <see cref="LiteRtSamplerType.TopK"/> reply is byte-identical to a <see cref="LiteRtSamplerType.TopP"/>
 /// reply with <see cref="TopP"/> = 1 and the same top-k, temperature and seed.
 /// <see cref="LiteRtSamplerType.Unspecified"/> leaves the choice to the engine; for a model file that
-/// declares a sampler, <see cref="LiteRtModelInfo.DefaultSampler"/> shows it. No model at hand declares
-/// one, so how the runtime handles a declared TopK or Greedy sampler is not measured.
+/// declares a sampler, <see cref="LiteRtModelInfo.DefaultSampler"/> shows it. The gemma-4 E2B file rebuilt on
+/// December 14, 2026 declares TopP (top-k 64, top-p 0.95, temperature 1.0, seed 0), and a conversation without
+/// a sampler then decodes with it: its reply differed from the argmax reply and was the same in three
+/// conversations (LiteRT-LM v0.20.1, win-x64, CPU and GPU). The earlier file declares none, and such a
+/// conversation gave the argmax reply. How the runtime handles a declared TopK or Greedy sampler is not measured.
 /// </para>
 /// <para>
 /// <b>Per conversation and per engine.</b> Measured on LiteRT-LM v0.20.0 (gemma-4 E2B, win-x64, CPU and GPU):

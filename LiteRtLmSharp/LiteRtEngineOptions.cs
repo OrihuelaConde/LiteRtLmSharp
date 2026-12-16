@@ -47,12 +47,14 @@ public sealed record LiteRtEngineOptions
     /// <para>Leave this <c>null</c> on a text-only model. With a backend set,
     /// <see cref="LiteRtEngine.CreateConversation"/> fails with <c>NOT_FOUND</c> ("tf_lite_audio_encoder_hw not
     /// found in the model"), measured on LiteRT-LM v0.20.0 with Phi-4-mini-instruct (win-x64, CPU).</para>
-    /// <para>A model may constrain which backend its audio encoder accepts. The Gemma 4 audio sub-model
-    /// requires <b>CPU</b>: passing <see cref="LiteRtBackend.Gpu"/> makes <c>litert_lm_engine_create</c>
-    /// fail with "Audio backend constraint mismatch. Model requires one of [cpu]" even when
-    /// <see cref="Backend"/> is GPU — on any platform, not a win-x64 quirk. Use
+    /// <para>A model may constrain which backend its audio encoder accepts. The Gemma 4 files published
+    /// until December 13, 2026 require <b>CPU</b> for audio: passing <see cref="LiteRtBackend.Gpu"/> makes
+    /// <c>litert_lm_engine_create</c> fail with "Audio backend constraint mismatch. Model requires one of
+    /// [cpu]" even when <see cref="Backend"/> is GPU — on any platform, not a win-x64 quirk. Use
     /// <see cref="LiteRtBackend.Cpu"/> for such models; the vision encoder has no such constraint and
-    /// runs on GPU. Maps to the <c>audio_backend_str</c> parameter of the C API
+    /// runs on GPU. The gemma-4 E2B file rebuilt on December 14, 2026 declares CPU and GPU for audio, and an
+    /// engine with audio on the GPU loaded and took in an audio clip (LiteRT-LM v0.20.1, win-x64).
+    /// <see cref="LiteRtModelInfo.SupportedBackends"/> shows what a file declares. Maps to the <c>audio_backend_str</c> parameter of the C API
     /// <c>engine_settings_create</c>.</para>
     /// </remarks>
     public LiteRtBackend? AudioBackend { get; init; }

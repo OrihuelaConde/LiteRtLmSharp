@@ -303,11 +303,12 @@ public sealed class ContextOverflowModelTests
         using var engine = LiteRtEngine.Load(options);
         using var client = new LiteRtLmSharp.Extensions.AI.LiteRtChatClient(engine);
 
-        // A prompt the model will not finish on its own, with a caller cap far above the context: the
+        // A prompt the model will not finish on its own (an open-ended "count and do not stop" is answered
+        // with "1" by the Gemma 4 E2B bundle rebuilt in December 2026), with a caller cap far above the context: the
         // guard's clamp — not the model, not the caller — is what ends the reply.
         Microsoft.Extensions.AI.ChatResponse response = await client.GetResponseAsync(
             [new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User,
-                "Count upward from 1, one number per line, and do not stop counting.")],
+                "Write the numbers from 1 to 2000, one number per line. Write every number; do not summarize or skip any.")],
             new Microsoft.Extensions.AI.ChatOptions { MaxOutputTokens = 4096 });
 
         long total = response.Usage?.TotalTokenCount ?? 0;
@@ -384,7 +385,7 @@ public sealed class ContextOverflowModelTests
 
         Microsoft.Extensions.AI.ChatResponse clamped = await client.GetResponseAsync(
             [new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User,
-                "Count upward from 1, one number per line, and do not stop counting.")],
+                "Write the numbers from 1 to 2000, one number per line. Write every number; do not summarize or skip any.")],
             new Microsoft.Extensions.AI.ChatOptions { MaxOutputTokens = 4096 });
         long total = clamped.Usage?.TotalTokenCount ?? 0;
         Skip.If(total < SmallContext - LiteRtContextGuard.SafetyMargin,

@@ -58,7 +58,8 @@ public static class LiteRtModelSync
     /// the plan reports the whole file as <see cref="LiteRtModelSyncPlan.BytesToDownload"/> and the local file is
     /// never up to date, even when it is identical to the remote file. An update then downloads the whole file
     /// every time. None of the <c>.litertlm</c> files checked on Hugging Face in November 2026 (Gemma 4 E2B and
-    /// E4B, EmbeddingGemma) had section hashes. Check the plan before you update: with an
+    /// E4B, EmbeddingGemma) had section hashes; the Gemma 4 E2B file rebuilt on December 14, 2026 has them, and
+    /// the plan reports an identical local copy of it as up to date. Check the plan before you update: with an
     /// existing local file, <see cref="LiteRtModelSyncPlan.BytesToReuse"/> equal to 0 means the update downloads
     /// everything.</para>
     /// <para>A remote that cannot serve byte ranges fails the plan with <see cref="LiteRtStatusCode.Unimplemented"/>
@@ -135,7 +136,7 @@ public static class LiteRtModelSync
     /// nothing is reused and the update downloads the whole file, even when the local file is identical to the
     /// remote file. Calling this method at every start then downloads the whole model every time. None of the
     /// <c>.litertlm</c> files checked on Hugging Face in November 2026 (Gemma 4 E2B and E4B, EmbeddingGemma) had
-    /// section hashes. Call <see cref="CreatePlanAsync"/> first, and update when the plan shows sections to reuse
+    /// section hashes; the Gemma 4 E2B file rebuilt on December 14, 2026 has them. Call <see cref="CreatePlanAsync"/> first, and update when the plan shows sections to reuse
     /// or when the user accepts <see cref="LiteRtModelSyncPlan.BytesToDownload"/>.</para>
     /// <para>In place: pass the same string for both paths to update a file in place. The runtime compares the path
     /// strings, and paths that <see cref="Path.GetFullPath(string)"/> makes equal count as the same, with or without

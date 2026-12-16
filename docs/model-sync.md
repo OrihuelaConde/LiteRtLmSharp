@@ -19,8 +19,8 @@ Three members do the work:
 
 ## Files without section hashes
 
-Differential updates need section hashes, and none of the published files that were checked has them. On
-November 25, 2026, the headers of these four `.litertlm` files on Hugging Face recorded no section hashes:
+Differential updates need section hashes. On November 25, 2026, the headers of these four `.litertlm` files
+on Hugging Face recorded no section hashes:
 
 - `gemma-4-E2B-it.litertlm` and `gemma-4-E2B-it-gpu.litertlm` in `litert-community/gemma-4-E2B-it-litert-lm`
 - `gemma-4-E4B-it.litertlm` in `litert-community/gemma-4-E4B-it-litert-lm`
@@ -28,8 +28,18 @@ November 25, 2026, the headers of these four `.litertlm` files on Hugging Face r
 
 With test files that have no section hashes, the runtime reused nothing: every update downloaded the whole
 file, and `CreatePlanAsync` reported a local file as not up to date even when it was identical to the remote
-file. Expect the same with the files above. For `gemma-4-E2B-it.litertlm` the whole file is 2,588,147,712
-bytes.
+file. Expect the same with those revisions of the files. For that `gemma-4-E2B-it.litertlm` the whole file is
+2,588,147,712 bytes.
+
+The `gemma-4-E2B-it.litertlm` that was rebuilt on December 14, 2026 (2,481,831,936 bytes) records section
+hashes. On December 16, 2026, with LiteRT-LM v0.20.1 on win-x64:
+
+- With an identical local file, `CreatePlanAsync` reported the file as up to date, with nothing to download.
+- With the earlier file as the local file, the plan reported a download of the whole rebuilt file with nothing
+  to reuse, because the earlier file has no section hashes. Only plans were created; no update was run.
+
+An update between two revisions that both record section hashes wasn't measured: only one such revision
+exists so far. The rebuilt `gemma-4-E4B-it.litertlm` and the other files weren't checked again.
 
 A section is reused only when both headers record its SHA-256 hash:
 
@@ -63,7 +73,8 @@ be removed in a minor version. They're experimental for three reasons:
   and the binding was tested against v0.20.0 and v0.20.1 only.
 - The calls were measured only on Windows x64 and, in part, on an Android x86_64 emulator. On Linux and macOS,
   only the repository's CI tests run them (see [Limitations](#limitations)).
-- Differential updates depend on files with section hashes, and none of the files that were checked has them.
+- Differential updates depend on files with section hashes. Of the published files that were checked, only the
+  `gemma-4-E2B-it.litertlm` rebuilt in December 2026 has them, and no update between two such files was measured.
 
 The C# compiler reports each use of these types as error LITERTLM003, and the error's help link opens this
 section. To use them, suppress the diagnostic in the files that call them:

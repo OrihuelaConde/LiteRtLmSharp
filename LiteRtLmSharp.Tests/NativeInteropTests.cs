@@ -1594,10 +1594,11 @@ public sealed class MultimodalModelTests(ITestOutputHelper output)
         }
         catch (LiteRtException ex) when (backend == "gpu")
         {
-            // gemma-4's audio sub-model is CPU-constrained ("Audio backend constraint mismatch. Model
-            // requires one of [cpu]"), so audio=gpu fails engine creation on any platform. Record it as a
-            // skip rather than failing the GPU leg; the macOS GPU leg confirms the same model constraint.
-            Skip.If(true, $"audio on the GPU backend did not initialize (expected — model audio is CPU-constrained): {ex.Message}");
+            // The gemma-4 files published until 2026-12-13 allow audio on CPU only ("Audio backend constraint
+            // mismatch. Model requires one of [cpu]"), so audio=gpu fails engine creation with them on any
+            // platform. Record it as a skip rather than failing the GPU leg. The E2B file rebuilt on
+            // 2026-12-14 declares GPU too, and this test passes with it on win-x64.
+            Skip.If(true, $"audio on the GPU backend did not initialize (expected when the model allows audio on CPU only): {ex.Message}");
             return;
         }
 

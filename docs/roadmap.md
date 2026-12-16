@@ -51,7 +51,7 @@ new features, **patch** for binding-only fixes; tag the repo `v<version>` per pu
 | Model metadata without loading (`LiteRtModelInfo.Read`: type, context, inputs, backends, speculative support, embedding sizes) | ✅ (1.3.0) |
 | Native error reporting (`error_reporter.h`, added in v0.18.0): every failed native call surfaces the runtime's own status and reason in `LiteRtException` (+ `StatusCode`, `LiteRtStatusCode`) instead of a bare "returned null". With v0.20.0 each call returns its own status, `litert_lm_get_last_error_code` is gone, and the thread's message stays readable | ✅ (1.3.0) |
 | v0.18.0 options: per-image vision token cap (`MaxVisionTokensPerImage`), Metal residency (`EnableMetalResidencySet`), per-conversation speculative decoding (`LiteRtConversationOptions.EnableSpeculativeDecoding`) | ✅ (1.3.0) |
-| Model download and update (`LiteRtModelSync.CreatePlanAsync`/`UpdateAsync`, `LiteRtModelSyncSource.FromHttp`; v0.20.0 `c/model_sync.h`): plan and differential update of a `.litertlm` file over HTTP range requests, reusing the sections whose SHA-256 hashes match. **Experimental** (`LITERTLM003`). Wrapped: the options (pinned to the native defaults: threshold 0.80, no up-front delete, disk check on), the plan and its getters and summary, `update`, and the range writer. Left out: the cache manager (`cache_sync`, its result and `set_allow_offline_fallback`; declared and tested at the C level only), and the options as public settings. Measured on win-x64, and in part on an Android x86_64 emulator; the published Hugging Face files checked on November 25, 2026 have no section hashes, so every update of them is a full download. See [model-sync.md](model-sync.md) | ✅ (1.4.0, experimental) |
+| Model download and update (`LiteRtModelSync.CreatePlanAsync`/`UpdateAsync`, `LiteRtModelSyncSource.FromHttp`; v0.20.0 `c/model_sync.h`): plan and differential update of a `.litertlm` file over HTTP range requests, reusing the sections whose SHA-256 hashes match. **Experimental** (`LITERTLM003`). Wrapped: the options (pinned to the native defaults: threshold 0.80, no up-front delete, disk check on), the plan and its getters and summary, `update`, and the range writer. Left out: the cache manager (`cache_sync`, its result and `set_allow_offline_fallback`; declared and tested at the C level only), and the options as public settings. Measured on win-x64, and in part on an Android x86_64 emulator; the published Hugging Face files checked on November 25, 2026 had no section hashes, so every update of them is a full download; the Gemma 4 E2B file rebuilt on December 14, 2026 has them (see the watchlist). See [model-sync.md](model-sync.md) | ✅ (1.4.0, experimental) |
 | KV overflow guard (`LiteRtContextOverflowException`): sends clamp their reply to the remaining context and throw instead of overflowing the KV cache. Armed by an explicit `MaxNumTokens`; pure binding, no new native surface. Same-turn signals: `LiteRtConversation.IsContextFull` (true exactly when the next send would throw) and `LastReplyReachedContextLimit` (1.4.0) → `ChatFinishReason.Length` in the MEAI client, overriding `ToolCalls` on a full conversation. `Length` does not always mean the conversation is over: after a clamped reply with thinking, the runtime removes the thinking from the context and the thread can continue (v0.20.0, win-x64 CPU and GPU). Built after an unguarded overflow corrupted native memory and crashed the process on a later call (heap corruption + deferred `0xC0000005`/`0xC0000374` crash — found by a downstream consumer app, 2026-07-13, in a stateful tool loop). With v0.20.0 and the guard off, no crash was seen on win-x64 CPU or GPU: a reply stops at `MaxNumTokens` and the next send is rejected, but a prefill that does not fit leaves every later send of that conversation failing with `INTERNAL`. **Done 2026-07-15** | ✅ |
 | Raw sessions: `LiteRtSession` (`LiteRtEngine.CreateSession`, `LiteRtSessionOptions`, `LiteRtSessionState`): prefill and decode of text you write, no template; blocking, async, and streamed decode; cancel; a state machine that refuses the calls the runtime mishandles. Experimental, behind `[Experimental("LITERTLM001")]`: `SaveCheckpoint`, `RewindTo`, `Reset`, and `LiteRtSessionCheckpoint`; `RewindTo` and `Reset` also accept a session whose context filled or whose prefill failed (recovery measured after full contexts and prefills whose input did not fit). Text scoring is not wrapped (see the Raw Session API row below). See [sessions](sessions.md) | ✅ (1.4.0, not yet published) |
 
@@ -73,7 +73,7 @@ library).
 
 ## C API coverage (audit 2026-10-06, headers v0.18.0)
 
-> **v0.20.0 (1.4.0, not yet published):** C API 1.0.0 (v0.19.0) and 1.1.0 (v0.20.0) changed most
+> **v0.20.1 (1.4.0, not yet published):** C API 1.0.0 (v0.19.0) and 1.1.0 (v0.20.0) changed most
 > signatures to a status return with out pointers, including the chunk getters (`stream_chunk_get_text`,
 > `stream_chunk_is_final`, `stream_chunk_get_error`), and removed `litert_lm_get_last_error_code`. The
 > stream callback typedef, `(callback_data, const LiteRtLmStreamChunk*)`, is the same as in v0.18.0. `c/model_sync.h` is new; there are seven public headers in all, and the
@@ -218,7 +218,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
    LiteRT-LM v0.20.1 (C API 1.1.0; the work was done on v0.20.0 and the pin moved to the v0.20.1 patch release
    on 2026-12-16), adds raw sessions with experimental checkpoints and experimental model
    sync, and carries the engine-usage changes of pull request #15. Open: (a) android-arm64 on a device with
-   v0.20.0; only the x86_64 emulator has run it. (b) LiteRT-LM#4394 was closed upstream on 2026-11-30 as resolved in v0.20.0: it did not
+   the v0.20 libraries; only the x86_64 emulator has run them (v0.20.0). (b) LiteRT-LM#4394 was closed upstream on 2026-11-30 as resolved in v0.20.0: it did not
    reproduce here on the one GPU measured, nor on Google's Apple M4 GPU; the OpenCL backend of Android and
    `Float16` activations were not measured. (c) The speculative decoding config (`Adaptive` mode, lenience) is not wrapped, and
    `EnableSpeculativeDecoding` relies on the two setters that C API 1.0.0 deprecated (see the C API coverage
@@ -803,7 +803,7 @@ AOT/trim-clean** (MEAI/SK aren't); the core `LiteRtLmSharp` package keeps its AO
 
 **Last re-checked: 2026-10-12 (1.3.0 published).** Six days after its release, v0.18.0 still had no C API
 zip, and no newer release existed. Updated on 2026-11-26 for the v0.20.0 repin: the releases, #3444 and
-#3932 entries. Updated on 2026-12-16 for v0.20.1: the releases, #3929 and #4394 entries. The other issue
+#3932 entries. Updated on 2026-12-16 for v0.20.1: the releases, #3929 and Gemma 4 bundles entries. The other issue
 states are as of 2026-10-12.
 
 - **Releases:** v0.16.1 (build-flag fix, no new artifacts), v0.17.0, v0.17.1 and v0.18.0 (2026-10-06),
@@ -843,9 +843,16 @@ states are as of 2026-10-12.
 - **PR #2552** (listing in upstream's bindings table): untouched since June.
 - **Gemma 4 bundles:** rebuilt on 2026-12-14 (E2B and E4B on litert-community: externalized weights,
   per-section SHA-256 hashes, the latest chat template, a GPU quality fix per its notes, 96 MiB and 160 MiB
-  smaller). The binding has not been run with the rebuilt files: the test suite, the figures in the docs and
-  CI use the earlier E2B file (2,588,147,712 bytes), which CI now downloads from a pinned revision of the
-  model repository. The MAUI sample downloads from `main`, so it gets the rebuilt files. Before that, the
+  smaller). Run on 2026-12-16 with the rebuilt E2B file (2,481,831,936 bytes) on win-x64 and LiteRT-LM v0.20.1:
+  the suite passes on CPU and GPU. What differs from the earlier file (2,588,147,712 bytes): the file declares
+  thinking, tools and a sampler (TopP, top-k 64, top-p 0.95, temperature 1.0, seed 0), so a conversation without
+  a sampler no longer gives the argmax reply; it records section hashes, so model sync reports an identical
+  local file as up to date; it declares GPU as an audio backend next to CPU, and an engine with audio on the GPU
+  loaded and the audio test passed (the earlier file allows audio on CPU only); an open-ended "count and do not stop" prompt is answered with "1", so two context
+  tests got another prompt; the CPU suite takes 36 minutes instead of 21, with the same decode speed, because
+  replies are longer. 1.3.0 (LiteRT-LM v0.18.0) fails to load the rebuilt file on CPU and GPU. CI downloads the
+  rebuilt file from a pinned revision. The figures in the docs come from the earlier file. The rebuilt E4B
+  file was not run. The MAUI sample downloads from `main`, so it gets the rebuilt files. Before the rebuild, the
   base files were unchanged since our first download; the 2026-08-31 E2B commit only added a Tensor G6 variant. **EmbeddingGemma 2** bundles appeared
   on litert-community (text 270M, text-vision 440M, multimodal 740M, NPU variants per SoC).
 
@@ -1136,9 +1143,10 @@ shipping NEW native surface, check ALL of:
   LiteRT used in-process with this one) does not exist. Bonus: the internal native-mirror layer keeps
   the `LiteRtLm*` names (`LiteRtLmNative`, raw structs), cleanly separated from the public surface.
 - **Official prebuilts since v0.16.0 (1.2.0)**: the runtime packages ship Google's own C API
-  libraries, one monolith per platform, repackaged by `native-release.yml` from the C API zip or, when a
-  release carries none (v0.17.0 onward), from the `litert-lm-api` PyPI wheels (same library, verified
-  against PyPI's digests); notices come from the release asset or the xcframework's license bundle.
+  libraries, one monolith per platform, repackaged by `native-release.yml` from the C API zip or from the
+  `litert-lm-api` PyPI wheels (same library, verified against PyPI's digests; v0.17.0 to v0.20.0 carry no
+  zip); notices come from the release asset or, without one, from the license folder of the C API zip
+  and the xcframework's license bundle.
   The self-built era below is history.
 - *(History, v0.13.1 → v0.15.0)* **Self-built** native binaries from release tags (never loose commits — lesson from the
   streaming segfault at `032334d8`), via `native/patch_c_api.sh` + `build-native.yml`

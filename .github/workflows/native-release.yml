@@ -8,8 +8,9 @@ name: Native release (official LiteRT-LM prebuilts)
 # GPU samplers and LlGuidance embedded; static CRT on Windows) plus `CLiteRTLM.xcframework.zip` for
 # iOS. Two sources carry the Linux, Windows, Android and macOS libraries (`source` input, see
 # fetch-capi-libs.sh):
-#   zip   `litert_lm_c_api-<capi_version>.zip`, a release asset. Upstream shipped it with v0.16.0 only
-#         and paused it while it renames functions (LiteRT-LM#3569).
+#   zip   `litert_lm_c_api-<version>.zip`, a release asset. Upstream shipped it with v0.16.0, paused it while
+#         it renamed functions (LiteRT-LM#3569; v0.17.0 to v0.20.0 have none) and ships it again from v0.20.1.
+#         The zip also carries the license list of these libraries, which the notices are built from.
 #   pypi  the `litert-lm-api` wheels, published with every release: each is a ctypes wrapper around the
 #         same C API library, with every function of the release's headers exported.
 #   auto  (default) the zip when the release carries it, else the wheels.
@@ -45,9 +46,9 @@ on:
         options: [auto, zip, pypi]
         default: auto
       capi_version:
-        description: 'C API prebuilt version (source=zip only: the zip name suffix, litert_lm_c_api-<capi_version>.zip).'
+        description: 'C API zip version (the zip name suffix, litert_lm_c_api-<capi_version>.zip). Empty = the only litert_lm_c_api-*.zip asset of the release.'
         required: false
-        default: '0.1.0'
+        default: ''
       pypi_version:
         description: 'litert-lm-api version (source=pypi only; empty = the tag without its leading "v").'
         required: false
@@ -67,7 +68,8 @@ env:
   UPSTREAM_TAG: ${{ inputs.litertlm_version || 'v0.20.1' }}
   # The jobs read the resolved source (auto -> zip or pypi) from the prepare job.
   SOURCE_INPUT: ${{ inputs.source || 'auto' }}
-  CAPI_ZIP: litert_lm_c_api-${{ inputs.capi_version || '0.1.0' }}.zip
+  # Empty = find the zip by its name pattern; the prepare job resolves the name (its capi_zip output).
+  CAPI_VERSION: ${{ inputs.capi_version }}
   PYPI_VERSION: ${{ inputs.pypi_version }}
   PLATFORMS: ${{ inputs.platforms || 'all' }}
   # Minimum litert_lm_* export count we accept: the number of distinct litert_lm_* functions the binding declares
@@ -92,6 +94,7 @@ jobs:
     outputs:
       source: ${{ steps.resolve.outputs.source }}
       zip_available: ${{ steps.resolve.outputs.zip_available }}
+      capi_zip: ${{ steps.resolve.outputs.capi_zip }}
       elf_platforms: ${{ steps.resolve.outputs.elf_platforms }}
       capi_packaged: ${{ steps.resolve.outputs.capi_packaged }}
       linux_x64: ${{ steps.resolve.outputs.linux_x64 }}
@@ -134,18 +137,35 @@ jobs:
           if [ -n "$elf" ] || [ "$(on win-x64)" = true ] || [ "$(on macos-arm64)" = true ]; then capi=true; fi
           echo "capi_packaged=$capi" >> "$GITHUB_OUTPUT"
 
-          has_zip=$(gh api "repos/${UPSTREAM_REPO}/releases/tags/${UPSTREAM_TAG}" \
-            --jq "[.assets[] | select(.name == \"${CAPI_ZIP}\")] | length")
-          zip_available=false
-          [ "$has_zip" = 1 ] && zip_available=true
+          # The zip name carries the C API version (litert_lm_c_api-0.1.0.zip in v0.16.0, -1.1.0 in v0.20.1),
+          # so it is found by pattern unless capi_version names one.
+          assets=$(gh api "repos/${UPSTREAM_REPO}/releases/tags/${UPSTREAM_TAG}" --jq '.assets[].name')
+          if [ -n "$CAPI_VERSION" ]; then
+            capi_zip="litert_lm_c_api-${CAPI_VERSION}.zip"
+            if ! grep -qxF "$capi_zip" <<< "$assets"; then
+              echo "::error::${UPSTREAM_TAG} has no ${capi_zip} asset (capi_version=${CAPI_VERSION})."
+              exit 1
+            fi
+          else
+            zips=$(grep -E '^litert_lm_c_api-.+[.]zip$' <<< "$assets" || true)
+            if [ "$(grep -c . <<< "$zips")" -gt 1 ]; then
+              echo "::error::${UPSTREAM_TAG} has more than one C API zip ($(tr '\n' ' ' <<< "$zips")): pass capi_version."
+              exit 1
+            fi
+            capi_zip=$zips
+            [ -n "$capi_zip" ] || capi_zip_missing='litert_lm_c_api-*.zip'
+          fi
+          zip_available=true
+          if [ -n "${capi_zip_missing:-}" ]; then zip_available=false; capi_zip=""; fi
           source=$SOURCE_INPUT
           if [ "$source" = auto ]; then
             if [ "$zip_available" = true ]; then source=zip; else source=pypi; fi
           elif [ "$source" = zip ] && [ "$zip_available" = false ] && [ "$capi" = true ]; then
-            echo "::error::${UPSTREAM_TAG} has no ${CAPI_ZIP} asset: run with source=auto or source=pypi."
+            echo "::error::${UPSTREAM_TAG} has no ${capi_zip_missing} asset: run with source=auto or source=pypi."
             exit 1
           fi
-          echo "source=$source (input $SOURCE_INPUT; ${CAPI_ZIP} on the release: $zip_available)"
+          echo "source=$source (input $SOURCE_INPUT; C API zip on the release: ${capi_zip:-none})"
+          echo "capi_zip=$capi_zip" >> "$GITHUB_OUTPUT"
           echo "source=$source" >> "$GITHUB_OUTPUT"
           echo "zip_available=$zip_available" >> "$GITHUB_OUTPUT"
 
@@ -158,6 +178,7 @@ jobs:
     timeout-minutes: 30
     env:
       SOURCE: ${{ needs.prepare.outputs.source }}
+      CAPI_ZIP: ${{ needs.prepare.outputs.capi_zip }}
     steps:
       - uses: actions/checkout@v4
 
@@ -218,6 +239,7 @@ jobs:
     timeout-minutes: 30
     env:
       SOURCE: ${{ needs.prepare.outputs.source }}
+      CAPI_ZIP: ${{ needs.prepare.outputs.capi_zip }}
     defaults:
       run:
         shell: pwsh
@@ -266,6 +288,7 @@ jobs:
     timeout-minutes: 30
     env:
       SOURCE: ${{ needs.prepare.outputs.source }}
+      CAPI_ZIP: ${{ needs.prepare.outputs.capi_zip }}
       # Session API. The same names are in .github/scripts/assert-elf-exports.sh,
       # .github/scripts/inspect-pe.py and LiteRtLmSharp.Tests/SessionAbiTests.cs (SessionImports).
       SESSION_EXPORTS: >-
@@ -380,6 +403,7 @@ jobs:
       contents: write
     env:
       SOURCE: ${{ needs.prepare.outputs.source }}
+      CAPI_ZIP: ${{ needs.prepare.outputs.capi_zip }}
       ZIP_AVAILABLE: ${{ needs.prepare.outputs.zip_available }}
       CAPI_PACKAGED: ${{ needs.prepare.outputs.capi_packaged }}
     steps:
@@ -392,7 +416,8 @@ jobs:
       - name: Fetch upstream license notices
         # Shipped as a release asset next to the tarballs; pack-nuget.yml places it in the packages.
         # Releases since v0.17.0 carry no THIRD_PARTY_NOTICES.txt asset: the notices are then built
-        # from the license bundle inside the release's official CLiteRTLM.xcframework.
+        # from the licenses folder of the release's C API zip, when it has one, and the license bundle
+        # inside the release's official CLiteRTLM.xcframework.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -406,9 +431,17 @@ jobs:
             echo "NOTICES_SOURCE=the release's THIRD_PARTY_NOTICES.txt" >> "$GITHUB_ENV"
           else
             bash .github/scripts/fetch-upstream-asset.sh CLiteRTLM.xcframework.zip upstream
-            python3 .github/scripts/notices-from-xcframework.py \
-              upstream/CLiteRTLM.xcframework.zip release/THIRD_PARTY_NOTICES.litert-lm.txt "$UPSTREAM_TAG"
-            echo "NOTICES_SOURCE=the license bundle of the release's CLiteRTLM.xcframework (the release has no THIRD_PARTY_NOTICES.txt)" >> "$GITHUB_ENV"
+            if [ "$ZIP_AVAILABLE" = true ]; then
+              # Whatever the libraries' source, the zip's licenses folder is Google's license list for them.
+              bash .github/scripts/fetch-upstream-asset.sh "$CAPI_ZIP" upstream
+              python3 .github/scripts/notices-from-xcframework.py \
+                upstream/CLiteRTLM.xcframework.zip release/THIRD_PARTY_NOTICES.litert-lm.txt "$UPSTREAM_TAG" "upstream/$CAPI_ZIP"
+              echo "NOTICES_SOURCE=the licenses folder of the release's ${CAPI_ZIP} plus the license bundle of its CLiteRTLM.xcframework (the release has no THIRD_PARTY_NOTICES.txt)" >> "$GITHUB_ENV"
+            else
+              python3 .github/scripts/notices-from-xcframework.py \
+                upstream/CLiteRTLM.xcframework.zip release/THIRD_PARTY_NOTICES.litert-lm.txt "$UPSTREAM_TAG"
+              echo "NOTICES_SOURCE=the license bundle of the release's CLiteRTLM.xcframework (the release has no THIRD_PARTY_NOTICES.txt and no C API zip)" >> "$GITHUB_ENV"
+            fi
           fi
           # The body names the library source only when this run packaged C API libraries; a run that
           # repackaged only the iOS framework keeps the body the release already has (next step).
@@ -430,7 +463,18 @@ jobs:
           if [ -z "${LIB_SOURCE:-}" ] \
              && gh release view "native-${UPSTREAM_TAG}" --repo "${{ github.repository }}" --json body --jq .body > body.md 2>/dev/null \
              && [ -s body.md ]; then
-            echo "No C API library packaged in this run: the release keeps its current notes."
+            # This run still replaces the notices file, so the sentence that names its source follows it.
+            python3 - <<'PY'
+          import os, re
+          body = open("body.md", encoding="utf-8").read()
+          pattern = r"(`THIRD_PARTY_NOTICES\.litert-lm\.txt` comes from\s+).*?(\. Assets accumulate)"
+          updated, count = re.subn(pattern, lambda m: m.group(1) + os.environ["NOTICES_SOURCE"] + m.group(2), body, flags=re.S)
+          if count != 1:
+              print("::warning::the release notes have no notices sentence to update; they stay as they are")
+          else:
+              open("body.md", "w", encoding="utf-8", newline="\n").write(updated)
+          PY
+            echo "No C API library packaged in this run: the release keeps its notes, with the current notices source."
             exit 0
           fi
           python3 - > body.md <<'PY'

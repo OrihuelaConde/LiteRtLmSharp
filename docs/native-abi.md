@@ -274,7 +274,10 @@ path. Two layers:
    self-built v0.13.1 library (2026-06-17), `audio_backend="gpu"` made `engine_create` fail with
    `INVALID_ARGUMENT: Audio backend constraint mismatch. Model requires one of [cpu] but Audio backend is
    GPU`. Run audio on CPU for such models even when the main backend is GPU; the vision encoder is
-   unconstrained and runs on GPU. (Upstream's own test pairs `vision="gpu"` with `audio="cpu"`.)
+   unconstrained and runs on GPU. (Upstream's own test pairs `vision="gpu"` with `audio="cpu"`.) All of
+   this is about the Gemma 4 files published until 2026-12-13. The gemma-4 E2B file rebuilt on 2026-12-14
+   lists CPU and GPU as audio backends, and with LiteRT-LM v0.20.1 on win-x64 an engine with audio on the
+   GPU loaded and the audio test passed (33 prefill tokens without the clip, 163 with it).
    `engine_settings_set_max_num_images(settings, int)` exists but the header says it is **legacy-only**
    (the current engine path ignores it) — bound for completeness; the real per-turn knob is the visual
    token budget below.
@@ -663,7 +666,7 @@ Contract, as the binding relies on it:
 
 ## Official shared-library status
 - **Upstream published official C API prebuilts with v0.16.0** (`litert_lm_c_api-<version>.zip` for
-  linux/windows/macos/android, `CLiteRTLM.xcframework.zip` for iOS), and 1.2.0 ships those. The zip is
+  linux/windows/macos/android, `CLiteRTLM.xcframework.zip` for iOS), and 1.2.0 ships those. The zip was
   paused (LiteRT-LM#3569): v0.17.x and v0.18.0 shipped only the Apple xcframeworks, and v0.20.0 carries
   no C API zip either. v0.20.1 carries one again (`litert_lm_c_api-1.1.0.zip`). The v0.20.0 and v0.20.1
   natives come from the same official build in the `litert-lm-api` wheels on PyPI; see [native-build.md](native-build.md). The self-built target (`native/patch_c_api.sh`, v0.13.1 →

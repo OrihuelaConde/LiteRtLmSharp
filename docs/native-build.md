@@ -7,8 +7,9 @@ embedded (static CRT on Windows). Upstream distributes the same libraries throug
 
 - **The C API zip**, `litert_lm_c_api-<version>.zip`, a release asset with the libraries
   (`lib/<platform>/liblitert-lm.{so,dylib}` / `lib/windows_x86_64/bin/litert-lm.dll`), the C headers
-  and the per-dependency licenses. Upstream shipped it with v0.16.0 and paused it from v0.17.0 while it
-  renames functions (LiteRT-LM#3569).
+  and the per-dependency licenses. Upstream shipped it with v0.16.0, paused it from v0.17.0 to v0.20.0
+  while it renamed functions (LiteRT-LM#3569), and ships it again from v0.20.1
+  (`litert_lm_c_api-1.1.0.zip`).
 - **The `litert-lm-api` wheels on PyPI**, published with every release for Windows x64, Linux x64 and
   arm64, macOS arm64 and Android arm64 and x86_64. Each wheel is a ctypes wrapper around the C API
   library (`litert_lm/liblitert-lm.{so,dylib}` / `litert_lm/litert-lm.dll`); the v0.20.0 libraries
@@ -33,8 +34,9 @@ GitHub → **Actions** → *Native release (official LiteRT-LM prebuilts)* → *
 - `litertlm_version`: the upstream release tag. The release created here is `native-<tag>`.
 - `source`: `auto` (default: the C API zip when the release carries it, else the PyPI wheels), `zip`
   (the C API zip release asset) or `pypi` (the `litert-lm-api` wheels).
-- `capi_version`: with `source=zip`, the zip name suffix (`litert_lm_c_api-<capi_version>.zip`,
-  `0.1.0` at v0.16.0).
+- `capi_version`: the zip name suffix (`litert_lm_c_api-<capi_version>.zip`: `0.1.0` at v0.16.0, `1.1.0`
+  at v0.20.1). Empty, the default, takes the only `litert_lm_c_api-*.zip` asset of the release; a
+  release with more than one needs the suffix.
 - `pypi_version`: with `source=pypi`, the `litert-lm-api` version; empty takes the tag without its
   leading `v`.
 - `platforms`: comma-separated
@@ -65,12 +67,20 @@ Windows ones in `inspect-pe.py`, both under `.github/scripts/`.
 
 **Third-party notices.** Each runtime package carries `THIRD_PARTY_NOTICES.litert-lm.txt`. The
 workflow takes the release's `THIRD_PARTY_NOTICES.txt` asset when there is one (v0.16.0). Releases
-without it get a file built by `notices-from-xcframework.py` from the license bundle inside the
-release's own `CLiteRTLM.xcframework` (the framework's LICENSE plus one license per third-party
-component); the v0.16.0 asset was itself built from the Apple frameworks and covered every platform.
-The `native-<tag>` release notes record both sources. The v0.20.0 and v0.20.1 bundles have no Dawn entry, although
-the win-x64, linux-x64, linux-arm64 and osx-arm64 libraries link Dawn, so the script appends Dawn's
-license when the bundle lists no Dawn component. `THIRD-PARTY-NOTICES.md`, which every package carries,
+without it get a file built by `notices-from-xcframework.py` from the license lists Google ships with
+the libraries:
+
+- The `licenses` folder of the release's C API zip, when the release has the zip, whichever source the
+  libraries come from. It is the list for the Linux, Windows, Android and macOS libraries, and it names
+  Dawn, SPIRV-Tools and the Vulkan headers, which only those libraries link.
+- The license bundle inside the release's own `CLiteRTLM.xcframework` (the framework's LICENSE plus one
+  license per third-party component). With the zip, the script adds each component or license text that
+  only the bundle has. Without the zip, the bundle is the whole list; the v0.16.0 asset was itself built
+  from the Apple frameworks and covered every platform.
+
+The `native-<tag>` release notes record the sources. The v0.20.0 and v0.20.1 bundles have no Dawn entry,
+although the win-x64, linux-x64, linux-arm64 and osx-arm64 libraries link Dawn, so for a release without
+the zip the script appends Dawn's license. `THIRD-PARTY-NOTICES.md`, which every package carries,
 reproduces it too.
 
 ## Platform notes that matter to consumers

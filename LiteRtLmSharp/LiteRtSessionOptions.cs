@@ -14,10 +14,13 @@ public sealed record LiteRtSessionOptions
     /// strategy sends all four fields.
     /// </para>
     /// <para>
-    /// The engine's default is not the default of a new <see cref="LiteRtSamplerParams"/>. On gemma-4 E2B,
-    /// <c>null</c> gave the same reply as <see cref="LiteRtSamplerType.Greedy"/>, and
-    /// <c>new LiteRtSamplerParams()</c>, which sends TopP sampling, gave another reply (measured on LiteRT-LM
-    /// v0.20.0, win-x64, CPU and GPU, with one prompt). Other models were not measured.
+    /// The engine's default is not the default of a new <see cref="LiteRtSamplerParams"/>. On the gemma-4 E2B
+    /// file published until December 13, 2026, which declares no sampler, <c>null</c> gave the same reply as
+    /// <see cref="LiteRtSamplerType.Greedy"/>, and <c>new LiteRtSamplerParams()</c>, which sends TopP sampling,
+    /// gave another reply (measured on LiteRT-LM v0.20.0, win-x64, CPU and GPU, with one prompt). A file can
+    /// declare its own sampler (see <see cref="LiteRtModelInfo.DefaultSampler"/>), as the gemma-4 E2B file
+    /// rebuilt on December 14, 2026 does; a session with <c>null</c> on such a file was not measured. Other
+    /// models were not measured.
     /// </para>
     /// </remarks>
     public LiteRtSamplerParams? Sampler { get; init; }

@@ -13,15 +13,16 @@ LiteRtLmSharp redistributes, or is derived from, the following third-party compo
 The native libraries shipped in the `LiteRtLmSharp.runtime.*` packages are Google's official
 LiteRT-LM C API prebuilts from the pinned upstream release, redistributed unmodified apart from
 the file name (`LiteRtLm.dll`, `libLiteRtLm.so`, `libLiteRtLm.dylib`). They come from the
-release's `litert_lm_c_api-<version>.zip` when upstream ships one (it did for v0.16.0),
-otherwise from the `litert-lm-api` wheels on PyPI for the same version, each a wrapper around
-the same C API library; the iOS framework is the release's `CLiteRTLM.xcframework.zip`. Every
+release's `litert_lm_c_api-<version>.zip` or from the `litert-lm-api` wheels on PyPI for the
+same version, each a wrapper around the same C API library (the wheels for LiteRT-LM v0.20.1);
+the iOS framework is the release's `CLiteRTLM.xcframework.zip`. Every
 download is verified against the sha256 digest its host publishes. Each library embeds the
 LiteRT runtime, the GPU accelerators and samplers, the constraint provider and LlGuidance,
 among other components. The notices covering those binaries ship in every runtime package as
 `THIRD_PARTY_NOTICES.litert-lm.txt`: upstream's `THIRD_PARTY_NOTICES.txt` release asset when
-the release has one, otherwise the license files bundled in the release's official
-`CLiteRTLM.xcframework`.
+the release has one, otherwise the license lists Google ships with the libraries: the
+`licenses` folder of the release's `litert_lm_c_api-<version>.zip`, when the release has that
+zip, plus the license files bundled in the release's official `CLiteRTLM.xcframework`.
 
 LiteRT, LiteRT-LM and Gemma are trademarks of Google LLC. This project is not
 affiliated with, sponsored, or endorsed by Google.
@@ -34,9 +35,10 @@ affiliated with, sponsored, or endorsed by Google.
 - License: BSD 3-Clause
 
 The LiteRT-LM libraries for win-x64, linux-x64, linux-arm64 and osx-arm64 link Dawn, Google's
-WebGPU implementation, which includes the Tint shader compiler. The license bundle of the
-LiteRT-LM v0.20.1 `CLiteRTLM.xcframework`, from which `THIRD_PARTY_NOTICES.litert-lm.txt` is
-built, has no Dawn entry, so its license is reproduced here:
+WebGPU implementation, which includes the Tint shader compiler. For LiteRT-LM v0.20.1,
+`THIRD_PARTY_NOTICES.litert-lm.txt` carries Dawn's license, from the license list of the C API
+zip. The license bundle of the `CLiteRTLM.xcframework` has no Dawn entry, so a notices file
+built from the bundle alone would not, and the license is reproduced here too:
 
 ```
 // Copyright 2017-2026 The Dawn & Tint Authors
@@ -80,8 +82,9 @@ https://github.com/google/dawn/blob/main/LICENSE
 - License: Apache License 2.0 (same text as this repository's `LICENSE.txt`)
 
 The LiteRT-LM libraries for win-x64, linux-x64, linux-arm64 and osx-arm64 contain SPIRV-Tools
-code, which Dawn uses. The license bundle of the LiteRT-LM v0.20.1 `CLiteRTLM.xcframework` has
-no entry for it, so it is named here.
+code, which Dawn uses. For LiteRT-LM v0.20.1, `THIRD_PARTY_NOTICES.litert-lm.txt` carries its
+license, from the license list of the C API zip. The license bundle of the
+`CLiteRTLM.xcframework` has no entry for it, so it is named here too.
 
 ---
 
