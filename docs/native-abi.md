@@ -277,7 +277,8 @@ path. Two layers:
    unconstrained and runs on GPU. (Upstream's own test pairs `vision="gpu"` with `audio="cpu"`.) All of
    this is about the Gemma 4 files published until 2026-12-13. The gemma-4 E2B file rebuilt on 2026-12-14
    lists CPU and GPU as audio backends, and with LiteRT-LM v0.20.1 on win-x64 an engine with audio on the
-   GPU loaded and the audio test passed (33 prefill tokens without the clip, 163 with it).
+   GPU loaded and the audio test passed (33 prefill tokens without the clip, 163 with it); it passed on the
+   osx-arm64 Metal leg of CI too.
    `engine_settings_set_max_num_images(settings, int)` exists but the header says it is **legacy-only**
    (the current engine path ignores it) — bound for completeness; the real per-turn knob is the visual
    token budget below.
