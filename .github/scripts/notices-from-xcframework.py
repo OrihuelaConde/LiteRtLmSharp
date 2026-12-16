@@ -10,7 +10,7 @@ native-release.yml uses it when the upstream release carries no THIRD_PARTY_NOTI
 v0.17.0 onward). The v0.16.0 notices asset was itself built from the Apple frameworks and covered every
 platform's binaries, so the framework's own bundle is the closest upstream source.
 
-The v0.20.0 bundle has no Dawn entry, while the win-x64, linux-x64, linux-arm64 and osx-arm64 libraries link
+The v0.20.0 and v0.20.1 bundles have no Dawn entry, while the win-x64, linux-x64, linux-arm64 and osx-arm64 libraries link
 Dawn (WebGPU, which includes Tint). When the bundle lists no Dawn component, the script appends Dawn's license,
 copied from LICENSE in google/dawn (the BSD-3-Clause part that covers its source files).
 

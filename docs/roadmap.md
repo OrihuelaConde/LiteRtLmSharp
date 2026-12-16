@@ -1,6 +1,6 @@
 # Project status and roadmap
 
-Last updated: 2026-11-26 (1.4.0 in preparation, not yet published: LiteRT-LM v0.20.0, raw sessions,
+Last updated: 2026-12-16 (1.4.0 in preparation, not yet published: LiteRT-LM v0.20.1, raw sessions,
 model sync; latest on nuget.org: 1.3.0, LiteRT-LM v0.18.0). Source of truth for "what's done and what's pending".
 
 ## Status per platform
@@ -20,7 +20,7 @@ model sync; latest on nuget.org: 1.3.0, LiteRT-LM v0.18.0). Source of truth for 
 constrained decoding; real-hardware results are from dev machines/devices. macOS GPU
 specifics and dates are in [§macOS validation](#actionable-next-steps-suggested-order) below.</sub>
 
-Native binaries are pinned to **LiteRT-LM v0.20.0** (C API 1.1.0) for 1.4.0, not yet published; 1.3.0, the
+Native binaries are pinned to **LiteRT-LM v0.20.1** (C API 1.1.0) for 1.4.0, not yet published; 1.3.0, the
 latest on nuget.org, ships v0.18.0.
 
 ## Versioning policy
@@ -121,7 +121,7 @@ metadata (19 of 21). Per header: `engine.h` 83/110, `conversation.h` 38/38, `emb
 - The raw Session API (14: `engine_create_session`, the `session_*` calls including the checkpoint/rewind
   trio, and `session_config_set_apply_prompt_template`), responses introspection (10), the raw-FD engine
   load (#3139 kills the process on Windows when the caller does not share the DLL's CRT) and the NPU
-  dispatch dir (NPU is unsupported on our side). 1.4.0 (LiteRT-LM v0.20.0, not yet published) declares 16
+  dispatch dir (NPU is unsupported on our side). 1.4.0 (LiteRT-LM v0.20.1, not yet published) declares 16
   session and responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session API row below.
 - Embedding engine (11): the image and audio inputs (`set_vision_tokens_per_image` on the settings and
   the options, `set_audio_num_threads`) wait for multimodal embeddings; the three dispatch-lib-dir setters
@@ -201,7 +201,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
 
 | Feature | Functions | Notes |
 |---|---|---|
-| ✅ Raw Session API | Used by the public API: `engine_create_session`, `session_config_set_apply_prompt_template` (always off), `session_run_prefill`, `session_run_decode_async`, `session_cancel_process`, `session_delete`; experimental tier: `session_save_checkpoint`, `session_rewind_to_checkpoint`, `session_rewind_to_step` (called only with 0, for `Reset`). Declared only: `session_run_decode` (blocking; a regression test compares it with the async decode) and `session_run_text_scoring`. Not imported: `session_generate_content(_stream)`, `session_get_benchmark_info`, `session_clone`. Bound for conversations but not used for `LiteRtSession`: the session-config LoRA setters (`session_config_set_lora_path`, `session_config_set_audio_lora_path`) and speculative decoding setter (`session_config_set_enable_speculative_decoding`) | **1.4.0, not yet published** (LiteRT-LM v0.20.0): `LiteRtSession` with stable prefill, decode, streaming, and cancel, and the experimental (`LITERTLM001`) `SaveCheckpoint`, `RewindTo`, `Reset`, and `LiteRtSessionCheckpoint`. Measured on win-x64 with gemma-4 E2B, CPU and GPU. **Text scoring is not wrapped:** after a save, a score of a one-token target, and a rewind, the next decode failed with `INVALID_ARGUMENT: Unprocessed token is null.` and the session was unusable, on CPU and GPU; and a score after a rewind that undid a prefill returned a wrong value. Its `input_data_create`/`_delete` are bound since the embedding engine, which takes the same inputs. See [sessions](sessions.md). |
+| ✅ Raw Session API | Used by the public API: `engine_create_session`, `session_config_set_apply_prompt_template` (always off), `session_run_prefill`, `session_run_decode_async`, `session_cancel_process`, `session_delete`; experimental tier: `session_save_checkpoint`, `session_rewind_to_checkpoint`, `session_rewind_to_step` (called only with 0, for `Reset`). Declared only: `session_run_decode` (blocking; a regression test compares it with the async decode) and `session_run_text_scoring`. Not imported: `session_generate_content(_stream)`, `session_get_benchmark_info`, `session_clone`. Bound for conversations but not used for `LiteRtSession`: the session-config LoRA setters (`session_config_set_lora_path`, `session_config_set_audio_lora_path`) and speculative decoding setter (`session_config_set_enable_speculative_decoding`) | **1.4.0, not yet published** (LiteRT-LM v0.20.1): `LiteRtSession` with stable prefill, decode, streaming, and cancel, and the experimental (`LITERTLM001`) `SaveCheckpoint`, `RewindTo`, `Reset`, and `LiteRtSessionCheckpoint`. Measured on win-x64 with gemma-4 E2B, CPU and GPU. **Text scoring is not wrapped:** after a save, a score of a one-token target, and a rewind, the next decode failed with `INVALID_ARGUMENT: Unprocessed token is null.` and the session was unusable, on CPU and GPU; and a score after a rewind that undid a prefill returned a wrong value. Its `input_data_create`/`_delete` are bound since the embedding engine, which takes the same inputs. See [sessions](sessions.md). |
 | Responses introspection | `responses_*` | Declared only, for the declarations that the blocking decode and text scoring need: `responses_delete`, `get_num_candidates`, `get_response_text_at`, `get_score_at`, `get_token_length_at`. No public member reads a responses object; the rest of `responses_*` is not imported. |
 | Raw-FD engine load | `engine_settings_create_from_raw_file_descriptor` | **Deferred** (new in v0.14.0). Loads a model from an open file descriptor (mainly Android `content://` scenarios); the path-based `engine_settings_create` covers the desktop/MAUI paths we ship. |
 | ✅ Benchmark fake tokens | `engine_settings_set_num_prefill_tokens`, `set_num_decode_tokens` | **Done 2026-06-20** (`LiteRtEngineOptions.BenchmarkPrefillTokens` / `BenchmarkDecodeTokens`). Synthetic-token benchmarking: the prompt is padded/truncated to the prefill count and decode runs exactly the decode count (ignoring the stop token), so `GetBenchmarkInfo` reports throughput at FIXED counts — content-independent device benchmarking. **Confirmed observable through the Conversation API** (not a benchmark-main-only path): both fields feed `EngineSettings::benchmark_params_`, read by the default `EngineAdvancedImpl`/`SessionAdvanced` (source trace + win-x64 probe: a tiny "Hi" reports 256/64). Setting either also flips benchmark mode on; the reply is not a real answer. |
@@ -209,13 +209,14 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
 
 > Embeddings: v0.18.0 added `c/embedding_engine.h` and `c/model_info.h`; text embeddings and the
 > metadata reader are bound (`LiteRtEmbeddingEngine`, `LiteRtModelInfo`; counts in the coverage audit
-> above). They shipped in 1.3.0 on v0.18.0; 1.4.0 (not yet published) carries them on v0.20.0.
+> above). They shipped in 1.3.0 on v0.18.0; 1.4.0 (not yet published) carries them on v0.20.1.
 > Multimodal embeddings (image and audio inputs) are the open part.
 
 ## Actionable next steps (suggested order)
 
--6. **v0.20.0 CYCLE → 1.4.0 (in preparation, not yet published).** 1.4.0 moves the native runtime to
-   LiteRT-LM v0.20.0 (C API 1.1.0), adds raw sessions with experimental checkpoints and experimental model
+-6. **v0.20.x CYCLE → 1.4.0 (in preparation, not yet published).** 1.4.0 moves the native runtime to
+   LiteRT-LM v0.20.1 (C API 1.1.0; the work was done on v0.20.0 and the pin moved to the v0.20.1 patch release
+   on 2026-12-16), adds raw sessions with experimental checkpoints and experimental model
    sync, and carries the engine-usage changes of pull request #15. Open: (a) android-arm64 on a device with
    v0.20.0; only the x86_64 emulator has run it. (b) LiteRT-LM#4394 is still open upstream: it did not
    reproduce with v0.20.0 on the one GPU measured, and other GPUs and `Float16` activations were not
@@ -802,13 +803,19 @@ AOT/trim-clean** (MEAI/SK aren't); the core `LiteRtLmSharp` package keeps its AO
 
 **Last re-checked: 2026-10-12 (1.3.0 published).** Six days after its release, v0.18.0 still had no C API
 zip, and no newer release existed. Updated on 2026-11-26 for the v0.20.0 repin: the releases, #3444 and
-#3932 entries; the other issue states are as of 2026-10-12.
+#3932 entries. Updated on 2026-12-16 for v0.20.1: the releases, #3929 and #4394 entries. The other issue
+states are as of 2026-10-12.
 
 - **Releases:** v0.16.1 (build-flag fix, no new artifacts), v0.17.0, v0.17.1 and v0.18.0 (2026-10-06),
-  then v0.19.x (C API 1.0.0) and v0.20.0 (C API 1.1.0, the current pin). None of v0.16.1 to v0.18.0
+  then v0.19.x (C API 1.0.0), v0.20.0 (C API 1.1.0), v0.20.1 (2026-12-03, the current pin: no C API header
+  changed, NPU work, LiteRT 2.4.1) and v0.20.2 (2026-12-09: source-build fixes, with command-line binaries
+  only; its notes say the v0.20.1 libraries already carry its Metal fix, so there is nothing to package
+  from it). None of v0.16.1 to v0.18.0
   carries the C API zip (LiteRT-LM#3569, closed with "the C API release will resume in the future"), and
   v0.20.0 has none either; the PyPI wheels fill the gap (see the v0.18.0 cycle above), and
-  `native-v0.20.0` was built from them. `upstream-watch.yml` now
+  `native-v0.20.0` was built from them. v0.20.1 carries the zip again (`litert_lm_c_api-1.1.0.zip`);
+  `native-v0.20.1` was still built from the wheels, the source of the validated v0.20.0 set.
+  `upstream-watch.yml` now
   files one issue per upstream version and closes the ones a newer release supersedes.
 - **Closed upstream, moot for us since the official prebuilts:** #2073 (WebGPU sampler exports, closed
   2026-09-22) and #3135 (v0.15.0 Android sampler exports, closed 2026-09-10).

@@ -3,7 +3,7 @@
 > Source of truth: [`c/engine.h`](https://github.com/google-ai-edge/LiteRT-LM/blob/main/c/engine.h)
 > in the official repo. This document summarizes the ABI as **verified** against the real binary.
 
-> **Current state (v0.20.0, Google's official C API prebuilts — see [native-build.md](native-build.md)):** the findings about the community binary
+> **Current state (v0.20.1, Google's official C API prebuilts — see [native-build.md](native-build.md)):** the findings about the community binary
 > `0.12.0-a` and the interim commit `032334d8` (`conversation_config_create` crash, missing
 > `get_token_count`, blocking `send_message` returning null, streaming segfault) are
 > **HISTORICAL** — first resolved by compiling our own binaries from the `v0.13.1` tag with the
@@ -388,7 +388,7 @@ It was not managed code (worked on `0.12.0-a`), not the WebGPU sampler (#2073), 
 (which used to segfault) passes. Test suite 4/4 on v0.13.1.
 
 > Lesson: pin to a **release tag**, never an arbitrary commit (more stable, and it is the sync
-> target with Google). `native-release.yml` defaults to the current pin (`v0.20.0`, with `source=auto`).
+> target with Google). `native-release.yml` defaults to the current pin (`v0.20.1`, with `source=auto`).
 
 ## Tokenizer (tokenize / detokenize / start-stop tokens) — verified
 
@@ -665,8 +665,8 @@ Contract, as the binding relies on it:
 - **Upstream published official C API prebuilts with v0.16.0** (`litert_lm_c_api-<version>.zip` for
   linux/windows/macos/android, `CLiteRTLM.xcframework.zip` for iOS), and 1.2.0 ships those. The zip is
   paused (LiteRT-LM#3569): v0.17.x and v0.18.0 shipped only the Apple xcframeworks, and v0.20.0 carries
-  no C API zip either. The v0.20.0 natives therefore come from the same official build in the
-  `litert-lm-api` wheels on PyPI; see [native-build.md](native-build.md). The self-built target (`native/patch_c_api.sh`, v0.13.1 →
+  no C API zip either. v0.20.1 carries one again (`litert_lm_c_api-1.1.0.zip`). The v0.20.0 and v0.20.1
+  natives come from the same official build in the `litert-lm-api` wheels on PyPI; see [native-build.md](native-build.md). The self-built target (`native/patch_c_api.sh`, v0.13.1 →
   v0.15.0) is retired.
 - Before that: as of v0.14.0 upstream had its own `cc_binary litert-lm` in `c/BUILD` (the
   Python-wheel build); earlier tags shipped only the Bazel `cc_library` (`:engine`, `:engine_cpu`)

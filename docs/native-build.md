@@ -68,7 +68,7 @@ workflow takes the release's `THIRD_PARTY_NOTICES.txt` asset when there is one (
 without it get a file built by `notices-from-xcframework.py` from the license bundle inside the
 release's own `CLiteRTLM.xcframework` (the framework's LICENSE plus one license per third-party
 component); the v0.16.0 asset was itself built from the Apple frameworks and covered every platform.
-The `native-<tag>` release notes record both sources. The v0.20.0 bundle has no Dawn entry, although
+The `native-<tag>` release notes record both sources. The v0.20.0 and v0.20.1 bundles have no Dawn entry, although
 the win-x64, linux-x64, linux-arm64 and osx-arm64 libraries link Dawn, so the script appends Dawn's
 license when the bundle lists no Dawn component. `THIRD-PARTY-NOTICES.md`, which every package carries,
 reproduces it too.

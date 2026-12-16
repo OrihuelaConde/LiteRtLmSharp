@@ -50,10 +50,10 @@ picks its RID, like LLamaSharp).
 
 ## Producing the packages
 
-1. **Native release** (`native-release.yml`) pinned to the upstream tag (`v0.20.0`, the current pin)
+1. **Native release** (`native-release.yml`) pinned to the upstream tag (`v0.20.1`, the current pin)
    with `publish_release` → downloads Google's official prebuilts (the C API zip release asset, or the
    `litert-lm-api` wheels on PyPI when the release carries no zip), verifies each download against the
-   digest its host publishes, inspects each library and publishes the `native-v0.20.0` release with the
+   digest its host publishes, inspects each library and publishes the `native-v0.20.1` release with the
    `litertlm-*.tar.gz` assets plus `THIRD_PARTY_NOTICES.litert-lm.txt`.
 2. **Pack** (`pack-nuget.yml`): downloads those assets, lays them into
    `runtimes/<rid>/native/`, runs `dotnet pack` with the given `package_version`, uploads the

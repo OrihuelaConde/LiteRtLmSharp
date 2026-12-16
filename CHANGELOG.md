@@ -8,7 +8,7 @@ are published together.
 
 ## [Unreleased]
 
-This release moves the native runtime from LiteRT-LM v0.18.0 to v0.20.0, adds raw prefill-and-decode sessions
+This release moves the native runtime from LiteRT-LM v0.18.0 to v0.20.1, adds raw prefill-and-decode sessions
 with experimental checkpoints, and adds experimental model downloads and updates. No public member of 1.3.0 is
 removed or changed, but some runtime behaviour changes can break code that relied on 1.3.0: see **Changed**.
 The engine-usage changes come from a contribution by @DimQ1
@@ -88,7 +88,9 @@ later release. The C# compiler reports each use as an error until you suppress t
 
 ### Changed
 
-- **Native binaries are LiteRT-LM v0.20.0** (from v0.18.0), still Google's official prebuilts. Each runtime
+- **Native binaries are LiteRT-LM v0.20.1** (from v0.18.0), still Google's official prebuilts. v0.20.1 is a
+  patch release of v0.20.0 with the same C API. Where these notes and the docs name v0.20.0, the behaviour was
+  measured on v0.20.0; the test suite passes on v0.20.1. Each runtime
   package carries Google's library for its platform, unchanged apart from the name; the win-x64 package also
   carries the DirectX Shader Compiler pair (`dxcompiler.dll`, `dxil.dll`) for the GPU backend. The C API moved
   to version 1.1.0: every function that can fail returns a status code and writes its result through out
@@ -277,7 +279,7 @@ later release. The C# compiler reports each use as an error until you suppress t
   [Model and cache paths on Windows](https://orihuelaconde.github.io/LiteRtLmSharp/engine-tuning.html#model-and-cache-paths-on-windows).
 - **The license notices include Dawn.** `THIRD-PARTY-NOTICES.md` reproduces the license of Dawn, which includes
   Tint, and names SPIRV-Tools, for the win-x64, linux-x64, linux-arm64 and osx-arm64 packages. The notices that
-  LiteRT-LM v0.20.0 ships in its iOS framework, from which `THIRD_PARTY_NOTICES.litert-lm.txt` is built, no
+  LiteRT-LM v0.20.1 ships in its iOS framework, from which `THIRD_PARTY_NOTICES.litert-lm.txt` is built, no
   longer list them.
 - **Disposing an engine before its conversations no longer frees the native engine under them.** Each
   conversation now keeps its engine's native object alive, so the native engine and its one-engine slot are

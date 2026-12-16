@@ -35,7 +35,7 @@ affiliated with, sponsored, or endorsed by Google.
 
 The LiteRT-LM libraries for win-x64, linux-x64, linux-arm64 and osx-arm64 link Dawn, Google's
 WebGPU implementation, which includes the Tint shader compiler. The license bundle of the
-LiteRT-LM v0.20.0 `CLiteRTLM.xcframework`, from which `THIRD_PARTY_NOTICES.litert-lm.txt` is
+LiteRT-LM v0.20.1 `CLiteRTLM.xcframework`, from which `THIRD_PARTY_NOTICES.litert-lm.txt` is
 built, has no Dawn entry, so its license is reproduced here:
 
 ```
@@ -80,7 +80,7 @@ https://github.com/google/dawn/blob/main/LICENSE
 - License: Apache License 2.0 (same text as this repository's `LICENSE.txt`)
 
 The LiteRT-LM libraries for win-x64, linux-x64, linux-arm64 and osx-arm64 contain SPIRV-Tools
-code, which Dawn uses. The license bundle of the LiteRT-LM v0.20.0 `CLiteRTLM.xcframework` has
+code, which Dawn uses. The license bundle of the LiteRT-LM v0.20.1 `CLiteRTLM.xcframework` has
 no entry for it, so it is named here.
 
 ---

@@ -54,7 +54,7 @@ version number**. Which LiteRT-LM native build each release wraps:
 
 | LiteRtLmSharp | LiteRT-LM native |
 |---|---|
-| 1.4.0 (not yet published) | v0.20.0 (Google's official prebuilts) |
+| 1.4.0 (not yet published) | v0.20.1 (Google's official prebuilts) |
 | 1.3.0 | v0.18.0 (Google's official prebuilts) |
 | 1.2.0 | v0.16.0 (Google's official C API prebuilts) |
 | 1.1.1 | v0.14.0 |

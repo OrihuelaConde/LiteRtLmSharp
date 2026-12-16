@@ -59,8 +59,8 @@ Two rules follow:
 `LiteRtModelUpdateResult` carry `[Experimental("LITERTLM003")]`. These types and their members can change or
 be removed in a minor version. They're experimental for three reasons:
 
-- The runtime's model sync functions first appear in C API version 1.1.0, which LiteRT-LM v0.20.0 carries,
-  and the binding was tested against that version only.
+- The runtime's model sync functions first appear in C API version 1.1.0, which LiteRT-LM v0.20.0 introduced,
+  and the binding was tested against v0.20.0 and v0.20.1 only.
 - The calls were measured only on Windows x64 and, in part, on an Android x86_64 emulator. On Linux and macOS,
   only the repository's CI tests run them (see [Limitations](#limitations)).
 - Differential updates depend on files with section hashes, and none of the files that were checked has them.
@@ -95,7 +95,7 @@ the same way, built with .NET SDK 10.0.403:
 
 ## Requirements
 
-- LiteRtLmSharp 1.4.0 or later. The native packages of 1.4.0 carry LiteRT-LM v0.20.0.
+- LiteRtLmSharp 1.4.0 or later. The native packages of 1.4.0 carry LiteRT-LM v0.20.1.
 - An HTTP or HTTPS server that serves the file with byte ranges. On November 25, 2026, the `resolve`
   addresses of the files listed in [Files without section hashes](#files-without-section-hashes) redirected
   to a CDN that answered range requests with `206 Partial Content`. For other servers, see

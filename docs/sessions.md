@@ -30,7 +30,7 @@ example to continue a reply that was cut.
 
 ## Requirements
 
-- LiteRtLmSharp 1.4.0 or later. The native packages of 1.4.0 carry LiteRT-LM v0.20.0.
+- LiteRtLmSharp 1.4.0 or later. The native packages of 1.4.0 carry LiteRT-LM v0.20.1.
 - A chat model that you can load with `LiteRtEngine.Load`.
 
 ## Create a session and generate

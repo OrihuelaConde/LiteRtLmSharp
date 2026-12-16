@@ -35,7 +35,7 @@ project so they always exercise the current source; consumers should use the NuG
 instead — see the repo README):
 
 - Android: extract `litertlm-android_arm64.tar.gz` (devices) and `litertlm-android_x86_64.tar.gz`
-  (emulator) from the `native-v0.20.0` GitHub release into `runtimes/android-arm64/native/` and
+  (emulator) from the `native-v0.20.1` GitHub release into `runtimes/android-arm64/native/` and
   `runtimes/android-x64/native/`
 - Windows: `litertlm-windows_x86_64.tar.gz` into `runtimes/win-x64/native/`
 
