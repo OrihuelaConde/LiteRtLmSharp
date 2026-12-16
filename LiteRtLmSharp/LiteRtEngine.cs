@@ -186,6 +186,9 @@ public sealed class LiteRtEngine : IDisposable
                 nameof(options));
         if (!File.Exists(options.ModelPath))
             throw new ArgumentException($"Model file not found: {options.ModelPath}", nameof(options));
+        // The legacy flag can only say "on": false is its default and leaves the mode to SpeculativeDecoding.
+        LiteRtSpeculativeDecodingMode? speculativeMode = LiteRtSpeculativeDecodingOptions.ResolveMode(
+            options.EnableSpeculativeDecoding ? true : null, options.SpeculativeDecoding, nameof(options));
 
         // Before the engine slot is taken, so a refused native library cannot leak it.
         NativeLibraryResolver.EnsureCompatible();
@@ -239,9 +242,12 @@ public sealed class LiteRtEngine : IDisposable
             if (options.EnableBenchmark)
                 NativeError.ThrowIfFailed(LiteRtLmNative.litert_lm_engine_settings_enable_benchmark(s),
                     nameof(LiteRtLmNative.litert_lm_engine_settings_enable_benchmark));
-            if (options.EnableSpeculativeDecoding)
-                NativeError.ThrowIfFailed(LiteRtLmNative.litert_lm_engine_settings_set_enable_speculative_decoding(s, true),
-                    nameof(LiteRtLmNative.litert_lm_engine_settings_set_enable_speculative_decoding));
+            // Speculative decoding goes through the config object of C API 1.0.0, which replaced the on/off
+            // setter. EnableSpeculativeDecoding = true is mode On; false says nothing, as before.
+            LiteRtSpeculativeDecodingOptions.Apply(
+                speculativeMode, options.SpeculativeDecoding?.Lenience,
+                config => LiteRtLmNative.litert_lm_engine_settings_set_speculative_decoding_config(s, config),
+                nameof(LiteRtLmNative.litert_lm_engine_settings_set_speculative_decoding_config));
             if (options.ParallelFileSectionLoading is { } parallelLoading)
                 NativeError.ThrowIfFailed(LiteRtLmNative.litert_lm_engine_settings_set_parallel_file_section_loading(s, parallelLoading),
                     nameof(LiteRtLmNative.litert_lm_engine_settings_set_parallel_file_section_loading));
@@ -302,7 +308,8 @@ public sealed class LiteRtEngine : IDisposable
                               && (report is null || report.Value.Code == LiteRtStatusCode.Unimplemented)
                               && !(OperatingSystem.IsLinux() && RuntimeInformation.OSArchitecture == Architecture.Arm64)
                         ? YnnpackUnavailableHint
-                        : options.EnableSpeculativeDecoding && IsMissingDrafterFailure(report?.Message)
+                        : speculativeMode is LiteRtSpeculativeDecodingMode.On or LiteRtSpeculativeDecodingMode.Adaptive
+                          && IsMissingDrafterFailure(report?.Message)
                             ? MissingDrafterHint : null,
                     fallbackHint: "The runtime reported no reason (see the native stderr). Common causes: a " +
                     "corrupt or incomplete model file, or a backend the model does not support: some published " +

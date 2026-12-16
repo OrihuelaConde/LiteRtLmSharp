@@ -91,6 +91,14 @@ later release. The C# compiler reports each use as an error until you suppress t
   The reasoning then counts against the context: after a 316-token reply with reasoning to a 33-token message,
   the token count was 349 with the option and 57 without it (gemma-4 E2B, win-x64, CPU and GPU). It can't be
   combined with `FilterThinkingFromKvCache`. A `LiteRtChatClient` takes it from its conversation template.
+- **Speculative decoding modes and lenience.** `LiteRtEngineOptions.SpeculativeDecoding` and
+  `LiteRtConversationOptions.SpeculativeDecoding` take a `LiteRtSpeculativeDecodingOptions`: `Mode` (`Off`, `On`
+  or `Adaptive`, which speculates only while the runtime measures it to be faster) and `Lenience`, from 0 to 1,
+  which accepts drafted tokens that fail the exact test and so trades quality for speed. With gemma-4 E2B on
+  win-x64, lenience 1 decoded at 47 to 50 tokens per second on the CPU and 250 to 256 on an RTX 3080, against 27
+  to 28 and 139 to 140 without speculative decoding, and changed the reply. `EnableSpeculativeDecoding` keeps
+  working and means `On`. See
+  [Modes and lenience](https://orihuelaconde.github.io/LiteRtLmSharp/speculative-decoding.html#modes-and-lenience).
 
 ### Changed
 

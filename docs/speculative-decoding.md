@@ -9,9 +9,8 @@ reply without the drafter (see the sampler note in
 paid off yet: it slowed gemma-4-E2B down on desktop CPU and GPU (see [Measured results](#measured-results)).
 
 LiteRtLmSharp exposes it as an engine-level flag with a per-conversation override, plus the native
-**benchmark API** to measure the effect. The binding sets the engine flag and the per-conversation override with the on/off setters that the v0.20.0 C API
-marks deprecated, and it doesn't wrap the speculative decoding config that replaces them, so the C API's
-adaptive mode and lenience factor aren't available.
+**benchmark API** to measure the effect. For the adaptive mode and the lenience factor, see
+[Modes and lenience](#modes-and-lenience).
 
 ## Requirements
 
@@ -69,6 +68,53 @@ the first send it reports 0 prefill and 0 decode turns, which is why the snippet
 - **MAUI**: after picking the backend, a *Speculative decoding* prompt (shown only for MTP-capable
   models). The three tab headers show `· speculative on/off` and the gauge shows decode tok/s · TTFT.
 - **Cache**: both samples use the default disk cache, with speculative decoding on or off.
+
+## Modes and lenience
+
+`SpeculativeDecoding`, on `LiteRtEngineOptions` and on `LiteRtConversationOptions`, takes a
+`LiteRtSpeculativeDecodingOptions` with two settings:
+
+- `Mode`: `Off`, `On` (speculate on every decode step) or `Adaptive` (speculate only while the runtime
+  measures it to be faster than plain decoding).
+- `Lenience`: a factor from 0 to 1. With 0, the default, a drafted token is kept only when it passes the exact
+  acceptance test. With a value above 0, a drafted token that fails the test is still accepted with that
+  probability, and 1 accepts every drafted token. That trades quality for speed: the reply can differ from
+  what the model alone would produce.
+
+```csharp
+using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
+{
+    ModelPath = "gemma-4-E2B-it.litertlm",
+    SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Adaptive },
+});
+
+// One conversation trades quality for speed and keeps the engine's mode.
+using var fast = engine.CreateConversation(new LiteRtConversationOptions
+{
+    SpeculativeDecoding = new() { Lenience = 0.5f },
+});
+```
+
+A field left `null` on a conversation takes the engine's value, and a field left `null` on the engine takes
+the runtime default (`Off`, lenience 0). `EnableSpeculativeDecoding = true` is the same as `Mode = On`. You can
+set both when they agree on whether speculation is on, and then `Mode` applies; a contradiction, such as
+`true` with `Off`, throws `ArgumentException`.
+
+The following was measured with LiteRT-LM v0.20.1 and the gemma-4-E2B-it file rebuilt in December 2026, on
+win-x64, with one prompt and replies of 64 to 98 tokens. The speeds are decode tokens per second of sends
+after the first one on an engine:
+
+| Setting | CPU | GPU (RTX 3080) | Reply |
+|---|---|---|---|
+| No speculative decoding | 27 to 28 | 139 to 140 | The reference |
+| `On` | 21 | 117 to 120 | CPU: the same with argmax. GPU: another reply (see [Measured results](#measured-results)) |
+| `Adaptive` | 23 to 24 | 132 | Another sampled reply than `On` with the same seed |
+| `On`, lenience 0.5 | 30 to 32 | 154 to 165 | Another reply, with argmax too |
+| `On`, lenience 1 | 47 to 50 | 250 to 256 | Another reply, with argmax too |
+
+So on this hardware only a lenience above 0 made speculative decoding faster than plain decoding, at the
+price of a different reply; how much worse the reply is wasn't measured. Each setting gave the same reply
+again with the same seed. A conversation's lenience overrode the engine's in both directions.
 
 ## How effectiveness is measured
 

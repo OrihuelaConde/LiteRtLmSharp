@@ -119,7 +119,7 @@ public sealed class LiteRtChatClient : IChatClient
     /// <see cref="LiteRtConversationOptions.StreamToolCalls"/>, <see cref="LiteRtConversationOptions.VisualTokenBudget"/>,
     /// <see cref="LiteRtConversationOptions.FilterThinkingFromKvCache"/>, <see cref="LiteRtConversationOptions.KeepThinkingInContext"/>,
     /// <see cref="LiteRtConversationOptions.ExtraContext"/>,
-    /// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/>,
+    /// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/>, <see cref="LiteRtConversationOptions.SpeculativeDecoding"/>,
     /// and a session-default <see cref="LiteRtConversationOptions.MaxOutputTokens"/>) — apply to every call, while
     /// any value the per-call <see cref="ChatOptions"/> supplies (sampler, thinking, constrained decoding, tools,
     /// system message) wins. See <see cref="LiteRtChatMapping.ToConversationOptions"/> for the full merge rules.

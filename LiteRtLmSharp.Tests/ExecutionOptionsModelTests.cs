@@ -93,6 +93,53 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// <see cref="LiteRtSpeculativeDecodingOptions"/> reaches the runtime: with the argmax sampler, a conversation
+    /// whose lenience is 1 (every drafted token is accepted) gives another reply than one whose lenience is 0, and
+    /// an Adaptive conversation answers. A legacy flag that contradicts the mode is rejected, on the engine and
+    /// on a conversation. The speeds are informational.
+    /// </summary>
+    [SkippableFact]
+    public void SpeculativeDecodingOptions_ModeAndLenience_ReachTheRuntime()
+    {
+        SkipWithoutModel();
+        Skip.IfNot(LiteRtModelInfo.Read(Model!).SupportsSpeculativeDecoding, "The test model has no MTP drafter.");
+        LiteRtEngine.SetMinLogLevel(3);
+
+        Assert.Throws<ArgumentException>(() => LiteRtEngine.Load(new LiteRtEngineOptions
+        {
+            ModelPath = Model!, Backend = Backend, EnableSpeculativeDecoding = true,
+            SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Off },
+        }));
+
+        using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
+        {
+            ModelPath = Model!, Backend = Backend, MaxNumTokens = 2048, EnableBenchmark = true,
+        });
+        string Ask(LiteRtSpeculativeDecodingOptions options, string label)
+        {
+            using var conv = engine.CreateConversation(new LiteRtConversationOptions
+            {
+                MaxOutputTokens = 96, EnableThinking = false, SpeculativeDecoding = options,
+                Sampler = new LiteRtSamplerParams { Strategy = LiteRtSamplerType.Greedy },
+            });
+            string text = conv.Send("Write four sentences about how a lighthouse works.").Text ?? "";
+            output.WriteLine($"{label}: {conv.GetBenchmarkInfo()?.LastDecodeTokensPerSecond:F1} tok/s: {text}");
+            Assert.False(string.IsNullOrWhiteSpace(text), $"{label}: empty reply.");
+            return text;
+        }
+
+        string exact = Ask(new() { Mode = LiteRtSpeculativeDecodingMode.On, Lenience = 0f }, "On, lenience 0");
+        string lenient = Ask(new() { Mode = LiteRtSpeculativeDecodingMode.On, Lenience = 1f }, "On, lenience 1");
+        Ask(new() { Mode = LiteRtSpeculativeDecodingMode.Adaptive }, "Adaptive");
+        Assert.NotEqual(exact, lenient);
+
+        Assert.Throws<ArgumentException>(() => engine.CreateConversation(new LiteRtConversationOptions
+        {
+            EnableSpeculativeDecoding = false, SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Adaptive },
+        }));
+    }
+
     private void AskForPlanets(LiteRtEngine engine, bool? speculative, string label)
     {
         using var conv = engine.CreateConversation(new LiteRtConversationOptions

@@ -371,7 +371,7 @@ internal static class LiteRtChatMapping
             && !streamToolCalls && visualTokenBudget == 0 && !filterThinkingFromKvCache && !keepThinkingInContext
             && extraContext is null
             && thinkingTokenBudget is null && promptTemplate is null && constraintProvider is null
-            && template?.EnableSpeculativeDecoding is null)
+            && template?.EnableSpeculativeDecoding is null && template?.SpeculativeDecoding is null)
             return null;
 
         return new LiteRtConversationOptions
@@ -394,6 +394,7 @@ internal static class LiteRtChatMapping
             PromptTemplate = promptTemplate,
             ConstraintProvider = constraintProvider,
             EnableSpeculativeDecoding = template?.EnableSpeculativeDecoding,
+            SpeculativeDecoding = template?.SpeculativeDecoding,
         };
     }
 

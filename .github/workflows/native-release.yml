@@ -73,9 +73,9 @@ env:
   PYPI_VERSION: ${{ inputs.pypi_version }}
   PLATFORMS: ${{ inputs.platforms || 'all' }}
   # Minimum litert_lm_* export count we accept: the number of distinct litert_lm_* functions the binding declares
-  # (203 for C API 1.1.0; v0.20.0 exports 242, 243 on Mach-O). The check catches a truncated or wrong-architecture
+  # (209 for C API 1.1.0; v0.20.0 exports 242, 243 on Mach-O). The check catches a truncated or wrong-architecture
   # binary, not a changed signature; each platform's list of required names catches a missing entry point.
-  MIN_EXPORTS: '203'
+  MIN_EXPORTS: '209'
   # DirectX Shader Compiler runtime for win-x64 (the official DLL's Dawn requires DXC on D3D12 and
   # has no FXC fallback: without dxcompiler.dll the GPU engine fails to create, "DynamicLib.Open:
   # dxcompiler.dll Windows Error: 87"). dxil.dll ships alongside it; on LiteRT-LM v0.20.0 with one

@@ -295,6 +295,29 @@ public sealed record LiteRtEngineOptions
     public bool EnableSpeculativeDecoding { get; init; }
 
     /// <summary>
+    /// Speculative decoding settings for the engine: the mode (off, on or adaptive) and the lenience factor.
+    /// <c>null</c> (default) leaves both to <see cref="EnableSpeculativeDecoding"/> and the runtime defaults.
+    /// </summary>
+    /// <remarks>
+    /// <para><see cref="EnableSpeculativeDecoding"/> <c>= true</c> is the same as
+    /// <see cref="LiteRtSpeculativeDecodingMode.On"/> here. Setting both is allowed when they agree that
+    /// speculation is on, and then this mode applies (so <c>true</c> with
+    /// <see cref="LiteRtSpeculativeDecodingMode.Adaptive"/> is adaptive); <c>true</c> with
+    /// <see cref="LiteRtSpeculativeDecodingMode.Off"/> makes <see cref="LiteRtEngine.Load(LiteRtEngineOptions)"/>
+    /// throw <see cref="ArgumentException"/>. <see cref="LiteRtSpeculativeDecodingMode.On"/> and
+    /// <see cref="LiteRtSpeculativeDecodingMode.Adaptive"/> need a model with a drafter, like the flag.
+    /// <see cref="LiteRtConversationOptions.SpeculativeDecoding"/> overrides each field per conversation.</para>
+    /// <para>Measured on LiteRT-LM v0.20.1 with gemma-4 E2B on win-x64, one prompt, replies of 64 to 98 tokens:
+    /// on the CPU, plain decoding ran at 27 to 28 tokens per second, On at 21, Adaptive at 23 to 24, On with
+    /// lenience 0.5 at 30 to 32 and On with lenience 1 at 47 to 50; on the GPU (RTX 3080), plain at 139 to 140,
+    /// On at 117 to 120, Adaptive at 132, lenience 0.5 at 154 to 165 and lenience 1 at 250 to 256. A lenience
+    /// above 0 changed the reply in every case, with the argmax sampler too. See
+    /// <c>docs/speculative-decoding.md</c>.</para>
+    /// <para>Maps to the C API <c>engine_settings_set_speculative_decoding_config</c>.</para>
+    /// </remarks>
+    public LiteRtSpeculativeDecodingOptions? SpeculativeDecoding { get; init; }
+
+    /// <summary>
     /// Enable benchmark instrumentation so <see cref="LiteRtConversation.GetBenchmarkInfo"/>
     /// returns prefill/decode tokens-per-second, time-to-first-token and init time. Fixed at
     /// engine creation; the overhead is timing bookkeeping only.
@@ -860,9 +883,27 @@ public sealed record LiteRtConversationOptions
     /// it. <c>null</c> keeps the engine setting also after another conversation on the engine loaded the
     /// drafter with <c>true</c> (measured on LiteRT-LM v0.20.0, win-x64, CPU and GPU). Requires a model that
     /// ships an MTP drafter (such as the Gemma 4 E-series): on a model without one, <c>true</c> makes the
-    /// first send fail with <see cref="LiteRtException"/>. Maps to the C API
-    /// <c>session_config_set_enable_speculative_decoding</c>. With speculative decoding on, a sampled reply
+    /// first send fail with <see cref="LiteRtException"/>. Sent through the C API
+    /// <c>session_config_set_speculative_decoding_config</c>, as mode On or Off; for the adaptive mode and the
+    /// lenience factor see <see cref="SpeculativeDecoding"/>. With speculative decoding on, a sampled reply
     /// follows the conversation's seed (see <see cref="LiteRtEngineOptions.EnableSpeculativeDecoding"/>).
     /// </remarks>
     public bool? EnableSpeculativeDecoding { get; init; }
+
+    /// <summary>
+    /// Speculative decoding settings for this conversation. A field left <c>null</c> takes the engine's value
+    /// (<see cref="LiteRtEngineOptions.SpeculativeDecoding"/>), so a conversation can change the lenience and
+    /// keep the engine's mode, or the reverse. <c>null</c> (default) changes nothing.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="EnableSpeculativeDecoding"/> <c>= true</c> is the same as
+    /// <see cref="LiteRtSpeculativeDecodingMode.On"/> here, and <c>false</c> the same as
+    /// <see cref="LiteRtSpeculativeDecodingMode.Off"/>. Setting both is allowed when they agree on whether
+    /// speculation is on, and then this mode applies; a contradiction makes
+    /// <see cref="LiteRtEngine.CreateConversation"/> throw <see cref="ArgumentException"/>. On an engine loaded
+    /// without speculative decoding, <see cref="LiteRtSpeculativeDecodingMode.On"/> and
+    /// <see cref="LiteRtSpeculativeDecodingMode.Adaptive"/> load the drafter on this conversation's first send.
+    /// Maps to the C API <c>session_config_set_speculative_decoding_config</c>.
+    /// </remarks>
+    public LiteRtSpeculativeDecodingOptions? SpeculativeDecoding { get; init; }
 }

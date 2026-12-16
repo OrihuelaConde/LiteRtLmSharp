@@ -787,6 +787,7 @@ public class ExtensionsAiMappingTests
             LoraPath = "text.lora",
             AudioLoraPath = "audio.lora",
             EnableSpeculativeDecoding = false,
+            SpeculativeDecoding = new LiteRtSpeculativeDecodingOptions { Lenience = 0.25f },
         };
 
         LiteRtConversationOptions conv = LiteRtChatMapping.ToConversationOptions([], options: null, template)!;

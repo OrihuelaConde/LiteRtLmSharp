@@ -83,14 +83,14 @@ library).
 > |---|---|
 > | Exported on ELF and PE | 242 |
 > | Exported in the Mach-O builds (the extra one, `embedding_engine_settings_set_apple_coreai_compute_unit`, is in no public header) | 243 |
-> | Declared by the binding (distinct) | 203 |
+> | Declared by the binding (distinct) | 209 |
 >
-> Functions added since v0.18.0 that the binding doesn't declare include the speculative decoding config (`speculative_decoding_config_create`,
-> `_delete`, `_set_mode`, `_set_lenience`, `engine_settings_set_speculative_decoding_config` and
-> `session_config_set_speculative_decoding_config`), so the `Adaptive` mode and the lenience factor are not
-> available; `engine_settings_set_selected_signatures` (C API 1.1.0); and `session_clone` (C API 1.0.0).
-> `EnableSpeculativeDecoding` still goes through the two on/off setters that C API 1.0.0 deprecated,
-> `engine_settings_set_enable_speculative_decoding` and `session_config_set_enable_speculative_decoding`.
+> Functions added since v0.18.0 that the binding doesn't declare include
+> `engine_settings_set_selected_signatures` (C API 1.1.0) and `session_clone` (C API 1.0.0). The speculative
+> decoding config (`speculative_decoding_config_create`, `_delete`, `_set_mode`, `_set_lenience`,
+> `engine_settings_set_speculative_decoding_config` and `session_config_set_speculative_decoding_config`) is
+> declared and used: `EnableSpeculativeDecoding` and `SpeculativeDecoding` both go through it. The two on/off
+> setters that C API 1.0.0 deprecated stay declared and are called only by the ABI tests.
 >
 > The audit below and its per-header counts describe the v0.18.0 headers.
 
@@ -230,7 +230,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
    reasoning in the context (`FilterThinkingFromKvCache = false` has no effect): done,
    `LiteRtConversationOptions.KeepThinkingInContext`; (g) speculative decoding
    through the configuration object of C API 1.0.0 (`Adaptive` mode, lenience) instead of the two deprecated
-   setters, which closes (c). To check at the next repin, changes on upstream's main branch as of
+   setters, which closes (c): done, `SpeculativeDecoding` on the engine and conversation options. To check at the next repin, changes on upstream's main branch as of
    2026-11-27: the C API version still reads 1.1.0 although functions were added, so the binding's version
    check couldn't tell an older library from a newer one if the binding imported them; the Linux and Android
    libraries get the SONAME `liblitert-lm.so`, which matters for the renaming in `package-elf.sh`; the

@@ -148,7 +148,9 @@ public sealed class LiteRtConversation : IDisposable
             // conversation config, with or without a session config in it, the vision executor loaded.
             // engineIsMultimodal forces that config, so a plain CreateConversation() can send attachments
             // without setup. It also attaches a bare session config, which is neutral for text.
-            bool? speculative = options?.EnableSpeculativeDecoding;
+            LiteRtSpeculativeDecodingMode? speculativeMode = LiteRtSpeculativeDecodingOptions.ResolveMode(
+                options?.EnableSpeculativeDecoding, options?.SpeculativeDecoding, nameof(options));
+            float? speculativeLenience = options?.SpeculativeDecoding?.Lenience;
 
             if (options is { FilterThinkingFromKvCache: true, KeepThinkingInContext: true })
                 throw new ArgumentException(
@@ -158,7 +160,7 @@ public sealed class LiteRtConversation : IDisposable
             bool needsSessionConfig =
                 options?.Sampler is not null || options?.MaxOutputTokens > 0
                 || options?.LoraPath is not null || options?.AudioLoraPath is not null
-                || speculative is not null
+                || speculativeMode is not null || speculativeLenience is not null
                 || engineIsMultimodal;
             bool needsConfig = needsSessionConfig ||
                 (options is not null &&
@@ -220,14 +222,16 @@ public sealed class LiteRtConversation : IDisposable
                                 hint: "The path must point to a readable audio LoRA weights file.");
                     }
 
-                    // Per-conversation speculative decoding: unset inherits the engine setting, also after
-                    // another conversation loaded the drafter; true on an engine loaded without it makes the
-                    // executor load the MTP drafter lazily on this conversation's first send; false turns it
-                    // off here even when the engine enables it.
-                    if (speculative is { } enableSpeculative)
-                        NativeError.ThrowIfFailed(
-                            LiteRtLmNative.litert_lm_session_config_set_enable_speculative_decoding(sessionPtr, enableSpeculative),
-                            nameof(LiteRtLmNative.litert_lm_session_config_set_enable_speculative_decoding));
+                    // Per-conversation speculative decoding, through the config object of C API 1.0.0: a field
+                    // left unset inherits the engine's value, also after another conversation loaded the
+                    // drafter; On or Adaptive on an engine loaded without it makes the executor load the MTP
+                    // drafter lazily on this conversation's first send; Off turns it off here even when the
+                    // engine enables it.
+                    nint sessionForLambda = sessionPtr;   // a copy: sessionPtr had its address taken, so a lambda cannot capture it
+                    LiteRtSpeculativeDecodingOptions.Apply(
+                        speculativeMode, speculativeLenience,
+                        config => LiteRtLmNative.litert_lm_session_config_set_speculative_decoding_config(sessionForLambda, config),
+                        nameof(LiteRtLmNative.litert_lm_session_config_set_speculative_decoding_config));
                     // Multimodal-only (no sampler/output cap/LoRA): the session config stays bare. The
                     // conversation config it sits in is what lets the encoder executor load.
 
