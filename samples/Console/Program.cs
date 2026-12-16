@@ -69,7 +69,8 @@ while (true)
             ModelPath = modelPath,
             Backend = LiteRtBackend.Parse(backend),  // "cpu" or "gpu"
             MaxNumTokens = contextTokens, // total context window (prompt + replies, all turns)
-            EnableSpeculativeDecoding = speculative, // MTP drafter (models that ship one); measure it, it slowed desktop CPU and GPU
+            // MTP drafter (models that ship one); measure it, it slowed desktop CPU and GPU
+            SpeculativeDecoding = speculative ? new() { Mode = LiteRtSpeculativeDecodingMode.On } : null,
             EnableBenchmark = true,     // so the gauge can show decode tok/s and time-to-first-token
             Cache = cache,              // Default = disk cache next to the model
             NumThreads = cli.Threads,   // CPU text-executor thread count; null = engine default (CPU-only, no-op on GPU)

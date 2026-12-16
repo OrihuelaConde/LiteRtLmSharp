@@ -186,9 +186,11 @@ public sealed class LiteRtEngine : IDisposable
                 nameof(options));
         if (!File.Exists(options.ModelPath))
             throw new ArgumentException($"Model file not found: {options.ModelPath}", nameof(options));
-        // The legacy flag can only say "on": false is its default and leaves the mode to SpeculativeDecoding.
+        // The deprecated flag can only say "on": false is its default and leaves the mode to SpeculativeDecoding.
+#pragma warning disable CS0618 // the deprecated flag still has to work
         LiteRtSpeculativeDecodingMode? speculativeMode = LiteRtSpeculativeDecodingOptions.ResolveMode(
             options.EnableSpeculativeDecoding ? true : null, options.SpeculativeDecoding, nameof(options));
+#pragma warning restore CS0618
 
         // Before the engine slot is taken, so a refused native library cannot leak it.
         NativeLibraryResolver.EnsureCompatible();
@@ -249,7 +251,7 @@ public sealed class LiteRtEngine : IDisposable
             // Speculative decoding goes through the config object of C API 1.0.0, which replaced the on/off
             // setter. EnableSpeculativeDecoding = true is mode On; false says nothing, as before.
             LiteRtSpeculativeDecodingOptions.Apply(
-                speculativeMode, options.SpeculativeDecoding?.Lenience,
+                speculativeMode, options.SpeculativeDecoding?.LenienceSetting,
                 config => LiteRtLmNative.litert_lm_engine_settings_set_speculative_decoding_config(s, config),
                 nameof(LiteRtLmNative.litert_lm_engine_settings_set_speculative_decoding_config));
             if (options.ParallelFileSectionLoading is { } parallelLoading)
@@ -353,8 +355,8 @@ public sealed class LiteRtEngine : IDisposable
         "EnableYnnpack is set: the official native libraries carry the YNNPACK kernels only for linux-arm64, " +
         "and on other platforms engine creation fails with UNIMPLEMENTED. Leave EnableYnnpack unset there.";
 
-    /// <summary>Appended to a failed engine creation with <see cref="LiteRtEngineOptions.EnableSpeculativeDecoding"/>
-    /// set when the runtime's reason is about the drafter: a model without one fails with NOT_FOUND
+    /// <summary>Appended to a failed engine creation with speculative decoding on
+    /// (<see cref="LiteRtEngineOptions.SpeculativeDecoding"/>) when the runtime's reason is about the drafter: a model without one fails with NOT_FOUND
     /// ("tf_lite_mtp_drafter not found in the model") or, without an embedding lookup, a bare RET_CHECK.</summary>
     internal const string MissingDrafterHint =
         "Speculative decoding is on (EnableSpeculativeDecoding or SpeculativeDecoding), and it needs a model that ships a " +

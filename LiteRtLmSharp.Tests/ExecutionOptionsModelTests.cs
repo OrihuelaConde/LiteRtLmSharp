@@ -2,6 +2,10 @@ using System.Text;
 using Xunit;
 using Xunit.Abstractions;
 
+// The speculative decoding tests here set the deprecated EnableSpeculativeDecoding on purpose: it has to keep
+// working until it is removed.
+#pragma warning disable CS0618
+
 namespace LiteRtLmSharp.Tests;
 
 /// <summary>

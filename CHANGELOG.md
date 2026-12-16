@@ -11,6 +11,7 @@ are published together.
 This release moves the native runtime from LiteRT-LM v0.18.0 to v0.20.1, adds raw prefill-and-decode sessions
 with experimental checkpoints, and adds experimental model downloads and updates. No public member of 1.3.0 is
 removed or changed, but some runtime behaviour changes can break code that relied on 1.3.0: see **Changed**.
+`EnableSpeculativeDecoding` is deprecated and now compiles with a warning: see **Deprecated**.
 The engine-usage changes come from a contribution by @DimQ1
 ([#15](https://github.com/OrihuelaConde/LiteRtLmSharp/pull/15)), who measured where the engine-usage API fell
 short for an application that shares one model between live translation, chat and background jobs.
@@ -97,8 +98,9 @@ later release. The C# compiler reports each use as an error until you suppress t
   or `Adaptive`, which speculates only while the runtime measures it to be faster) and `Lenience`, from 0 to 1,
   which accepts drafted tokens that fail the exact test and so trades quality for speed. With gemma-4 E2B on
   win-x64, lenience 1 decoded at 47 to 50 tokens per second on the CPU and 250 to 257 on an RTX 3080, against 27
-  to 28 and 137 to 140 without speculative decoding, and changed the reply. `EnableSpeculativeDecoding` keeps
-  working and means `On`. See
+  to 28 and 137 to 140 without speculative decoding, and changed the reply. `Lenience` is experimental
+  (`LITERTLM004`): LiteRT-LM's C API header warns that any value above 0 gives up the quality guarantee of
+  speculative decoding. These options replace `EnableSpeculativeDecoding` (see **Deprecated**). See
   [Modes and lenience](https://orihuelaconde.github.io/LiteRtLmSharp/speculative-decoding.html#modes-and-lenience).
 
 ### Changed
@@ -106,8 +108,11 @@ later release. The C# compiler reports each use as an error until you suppress t
 - **Native binaries are LiteRT-LM v0.20.1** (from v0.18.0), still Google's official prebuilts. v0.20.1 is a
   patch release of v0.20.0 with the same C API. Where these notes and the docs name v0.20.0, the behaviour was
   measured on v0.20.0, with the Gemma 4 files published before December 14, 2026; the test suite passes on
-  v0.20.1, with the Gemma 4 E2B file from before and from after that date (win-x64). This runtime loads the Gemma 4 E2B file that
-  litert-community rebuilt on December 14, 2026; 1.3.0 fails to load that file on CPU and GPU. Each runtime
+  v0.20.1, with the Gemma 4 E2B file from before and from after that date (win-x64). This runtime loads the Gemma 4
+  E2B and E4B files that litert-community rebuilt on December 14, 2026; 1.3.0 fails to load them on CPU and GPU,
+  and keeps loading the files from before the rebuild (see
+  [Gemma 4 files and LiteRtLmSharp 1.3.0](https://github.com/OrihuelaConde/LiteRtLmSharp#gemma-4-files-and-litertlmsharp-130)
+  in the README). Each runtime
   package carries Google's library for its platform, unchanged apart from the name; the win-x64 package also
   carries the DirectX Shader Compiler pair (`dxcompiler.dll`, `dxil.dll`) for the GPU backend. The C API moved
   to version 1.1.0: every function that can fail returns a status code and writes its result through out
@@ -119,8 +124,8 @@ later release. The C# compiler reports each use as an error until you suppress t
   that exists but can't be opened, for example one that another handle holds locked, reports `Unknown`
   (`Failed to open`), where 1.3.0 reported `Internal`.
 
-  A conversation that leaves
-  `LiteRtConversationOptions.EnableSpeculativeDecoding` unset keeps the engine setting: the runtime does this
+  A conversation that sets no speculative decoding mode (`SpeculativeDecoding` and the deprecated
+  `EnableSpeculativeDecoding` both unset) keeps the engine setting: the runtime does this
   itself, so the binding no longer passes the setting to such a conversation (win-x64, CPU and GPU,
   gemma-4 E2B).
 
@@ -271,6 +276,17 @@ later release. The C# compiler reports each use as an error until you suppress t
   clients over one engine could put two generations in flight on it. Now they wait for each other, so the clients
   over one engine run one generation at a time. An open stream counts until you read it to the end or dispose it,
   so calling another client over the same engine from inside the loop that reads the stream waits forever.
+
+### Deprecated
+
+- **`EnableSpeculativeDecoding`**, on `LiteRtEngineOptions` and on `LiteRtConversationOptions`. LiteRT-LM
+  replaced its on/off setting with a configuration object, and `SpeculativeDecoding` follows it. The property
+  keeps working in this release, with the same behaviour, and will be removed in a later one. Each use now gets
+  compiler warning CS0618, which fails a build that treats warnings as errors. Replace
+  `EnableSpeculativeDecoding = true` with `SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.On }`,
+  and `false` on a conversation with `Mode = LiteRtSpeculativeDecodingMode.Off`, or suppress the warning. Setting
+  both is allowed when they agree on whether speculation is on; a contradiction throws `ArgumentException`. See
+  [Migrating from EnableSpeculativeDecoding](https://orihuelaconde.github.io/LiteRtLmSharp/speculative-decoding.html#migrating-from-enablespeculativedecoding).
 
 ### Removed
 

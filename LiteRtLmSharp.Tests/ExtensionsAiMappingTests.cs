@@ -799,7 +799,9 @@ public class ExtensionsAiMappingTests
             VisualTokenBudget = 70,
             LoraPath = "text.lora",
             AudioLoraPath = "audio.lora",
+#pragma warning disable CS0618 // the mapping has to copy the deprecated flag too
             EnableSpeculativeDecoding = false,
+#pragma warning restore CS0618
             SpeculativeDecoding = new LiteRtSpeculativeDecodingOptions { Lenience = 0.25f },
         };
 

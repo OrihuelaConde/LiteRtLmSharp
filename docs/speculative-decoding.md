@@ -8,22 +8,24 @@ reply without the drafter (see the sampler note in
 [How effectiveness is measured](#how-effectiveness-is-measured)). On the hardware we measured it has not
 paid off yet: it slowed gemma-4-E2B down on desktop CPU and GPU (see [Measured results](#measured-results)).
 
-LiteRtLmSharp exposes it as an engine-level flag with a per-conversation override, plus the native
-**benchmark API** to measure the effect. For the adaptive mode and the lenience factor, see
-[Modes and lenience](#modes-and-lenience).
+LiteRtLmSharp exposes it as the `SpeculativeDecoding` option of the engine, with a per-conversation override,
+plus the native **benchmark API** to measure the effect. For the adaptive mode and the lenience factor, see
+[Modes and lenience](#modes-and-lenience). The on/off switch of earlier releases, `EnableSpeculativeDecoding`,
+is deprecated: see [Migrating from EnableSpeculativeDecoding](#migrating-from-enablespeculativedecoding).
 
 ## Requirements
 
 - A model that ships an MTP drafter. The **Gemma 4** builds (`gemma-4-E2B-it`, `E4B`, `12B`) do, and
-  `LiteRtModelInfo.SupportsSpeculativeDecoding` tells before loading. On a model without a drafter the
-  flag fails: engine creation throws `LiteRtException` (Ministral 3 reports `NOT_FOUND:
-  tf_lite_mtp_drafter not found in the model`), and a per-conversation `true` fails the first send.
-- The engine flag is fixed at engine creation. A conversation can override it with
-  `LiteRtConversationOptions.EnableSpeculativeDecoding`:
-  - `true`, on an engine loaded without the flag, makes the runtime load the drafter lazily on that
-    conversation's first send.
-  - `false` turns the drafter off for one conversation of a speculative engine.
-  - Unset (`null`) keeps the engine setting, also after another conversation loaded the drafter. The
+  `LiteRtModelInfo.SupportsSpeculativeDecoding` tells before loading. On a model without a drafter,
+  turning speculative decoding on fails: engine creation throws `LiteRtException` (Ministral 3 reports
+  `NOT_FOUND: tf_lite_mtp_drafter not found in the model`), and a conversation that turns it on fails its
+  first send.
+- The engine setting is fixed at engine creation. A conversation can override it with
+  `LiteRtConversationOptions.SpeculativeDecoding`:
+  - Mode `On`, on an engine loaded without speculative decoding, makes the runtime load the drafter lazily
+    on that conversation's first send.
+  - Mode `Off` turns the drafter off for one conversation of a speculative engine.
+  - No mode (`null`) keeps the engine setting, also after another conversation loaded the drafter. The
     binding sends no value for it. With LiteRT-LM v0.20.0 (win-x64, CPU and GPU), an unset conversation
     decoded at the plain rate after another conversation had loaded the drafter.
 - The default disk cache works with speculative decoding on every backend we tested, including desktop
@@ -39,7 +41,7 @@ using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
     ModelPath = "gemma-4-E2B-it.litertlm",
     Backend = LiteRtBackend.Gpu,
     MaxNumTokens = 4096,
-    EnableSpeculativeDecoding = true,                 // MTP drafter
+    SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.On },   // MTP drafter
     EnableBenchmark = true,                           // so GetBenchmarkInfo() reports timings
 });
 
@@ -50,7 +52,10 @@ if (chat.GetBenchmarkInfo() is { NumDecodeTurns: > 0 } b)
     Console.WriteLine($"{b.LastDecodeTokensPerSecond:F1} tok/s decode · TTFT {b.TimeToFirstTokenSeconds:F2}s");
 
 // Opt one conversation out of the engine setting (or in, on an engine loaded without it).
-using var plain = engine.CreateConversation(new LiteRtConversationOptions { EnableSpeculativeDecoding = false });
+using var plain = engine.CreateConversation(new LiteRtConversationOptions
+{
+    SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Off },
+});
 ```
 
 `GetBenchmarkInfo()` works after both blocking (`Send`) and streaming
@@ -79,7 +84,8 @@ the first send it reports 0 prefill and 0 decode turns, which is why the snippet
 - `Lenience`: a factor from 0 to 1. With 0, the default, a drafted token is kept only when it passes the exact
   acceptance test. With a value above 0, a drafted token that fails the test is still accepted with that
   probability, and 1 accepts every drafted token. That trades quality for speed: the reply can differ from
-  what the model alone would produce.
+  what the model alone would produce. `Lenience` is experimental: see
+  [Experimental lenience](#experimental-lenience).
 
 ```csharp
 using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
@@ -89,16 +95,16 @@ using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
 });
 
 // One conversation trades quality for speed and keeps the engine's mode.
+#pragma warning disable LITERTLM004 // Lenience is experimental
 using var fast = engine.CreateConversation(new LiteRtConversationOptions
 {
     SpeculativeDecoding = new() { Lenience = 0.5f },
 });
+#pragma warning restore LITERTLM004
 ```
 
 A field left `null` on a conversation takes the engine's value, and a field left `null` on the engine takes
-the runtime default (`Off`, lenience 0). `EnableSpeculativeDecoding = true` is the same as `Mode = On`. You can
-set both when they agree on whether speculation is on, and then `Mode` applies; a contradiction, such as
-`true` with `Off`, throws `ArgumentException`.
+the runtime default (`Off`, lenience 0).
 
 The following was measured with LiteRT-LM v0.20.1 and the gemma-4-E2B-it file rebuilt in December 2026, on
 win-x64, with one prompt and replies of 64 to 98 tokens. The speeds are decode tokens per second, without an
@@ -115,6 +121,32 @@ engine's first send and without the send that loads the drafter, which are slowe
 So on this hardware only a lenience above 0 made speculative decoding faster than plain decoding, at the
 price of a different reply; how much worse the reply is wasn't measured. Each setting gave the same reply
 again with the same seed. A conversation's lenience overrode the engine's in both directions.
+
+### Experimental lenience
+
+`Lenience` is experimental, with the diagnostic ID `LITERTLM004`: it can change or be removed in a later
+release. LiteRT-LM's C API header warns that any value above 0 gives up the quality guarantee of speculative
+decoding, and in the measurements above every value above 0 changed the reply. The compiler reports each use
+of `Lenience` as an error until you suppress the ID, with `#pragma warning disable LITERTLM004` in the file, as
+in the snippet above, or with `<NoWarn>$(NoWarn);LITERTLM004</NoWarn>` in the project. `Mode` is not
+experimental.
+
+## Migrating from EnableSpeculativeDecoding
+
+`LiteRtEngineOptions.EnableSpeculativeDecoding` and `LiteRtConversationOptions.EnableSpeculativeDecoding` are
+deprecated since LiteRtLmSharp 1.4.0 and will be removed in a later release. LiteRT-LM replaced its on/off
+setting with a configuration object, and `SpeculativeDecoding` follows it. The two properties keep working as
+before, and the compiler reports each use with warning CS0618.
+
+| Before | After |
+|---|---|
+| `EnableSpeculativeDecoding = true` | `SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.On }` |
+| `EnableSpeculativeDecoding = false` on a conversation | `SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Off }` |
+| `EnableSpeculativeDecoding = false` on the engine, the default | Leave `SpeculativeDecoding` unset |
+| `EnableSpeculativeDecoding = null` on a conversation, the default | Leave `SpeculativeDecoding` unset |
+
+While you migrate, you can set both when they agree on whether speculation is on, and then `Mode` applies; a
+contradiction, such as `true` with `Off`, throws `ArgumentException`.
 
 ## How effectiveness is measured
 
@@ -256,7 +288,7 @@ reloads. The whole section above is kept as the v0.13.1 historical record.
   samplers in the library. Per flutter_gemma #287 the steady-state cost had been small (~3%), but it
   weighed more on the speculative draft/verify loop.
 
-In short: the flag works on every backend we tested with the default cache (v0.13.1 needed
+In short: speculative decoding works on every backend we tested with the default cache (v0.13.1 needed
 `Cache = LiteRtCache.Disabled` on desktop WebGPU), but on desktop CPU and GPU it slows decoding down for
 gemma-4-E2B (0.78× and 0.52× on v0.18.0), and an older mobile GPU (Adreno 650) shows no win at ~32%
 acceptance. Measure it on your target accelerator and workload before turning it on, and use the

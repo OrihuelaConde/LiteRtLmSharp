@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using LiteRtLmSharp.Native;
 
 namespace LiteRtLmSharp;
@@ -32,6 +33,10 @@ public sealed record LiteRtSpeculativeDecodingOptions
 
     private readonly float? _lenience;
 
+    /// <summary>The lenience as set. The binding reads it here, because <see cref="Lenience"/> is experimental
+    /// and reports its diagnostic inside this assembly too.</summary>
+    internal float? LenienceSetting => _lenience;
+
     /// <summary>
     /// The lenience factor of the acceptance test, from 0 to 1. <c>null</c> (default) inherits: a conversation
     /// takes the engine's value, and the engine's default is 0.
@@ -40,8 +45,11 @@ public sealed record LiteRtSpeculativeDecodingOptions
     /// is kept only when it passes the exact acceptance test. With a value above 0, a drafted token that fails
     /// the test is still accepted with that probability, so the reply can differ from what the model alone would
     /// produce; 1 accepts every drafted token. Set a value above 0 only if lower quality is an acceptable price
-    /// for speed.</remarks>
+    /// for speed. Experimental (<c>LITERTLM004</c>): the runtime's header warns that a value above 0 gives up the
+    /// quality guarantee of speculative decoding, and this member can change or be removed in a later
+    /// release.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is below 0, above 1 or not a number.</exception>
+    [Experimental(ExperimentalApis.SpeculativeDecodingLenience, UrlFormat = ExperimentalApis.SpeculativeDecodingLenienceUrl)]
     public float? Lenience
     {
         get => _lenience;

@@ -148,9 +148,11 @@ public sealed class LiteRtConversation : IDisposable
             // conversation config, with or without a session config in it, the vision executor loaded.
             // engineIsMultimodal forces that config, so a plain CreateConversation() can send attachments
             // without setup. It also attaches a bare session config, which is neutral for text.
+#pragma warning disable CS0618 // the deprecated flag still has to work
             LiteRtSpeculativeDecodingMode? speculativeMode = LiteRtSpeculativeDecodingOptions.ResolveMode(
                 options?.EnableSpeculativeDecoding, options?.SpeculativeDecoding, nameof(options));
-            float? speculativeLenience = options?.SpeculativeDecoding?.Lenience;
+#pragma warning restore CS0618
+            float? speculativeLenience = options?.SpeculativeDecoding?.LenienceSetting;
 
             if (options is { FilterThinkingFromKvCache: true, KeepThinkingInContext: true })
                 throw new ArgumentException(

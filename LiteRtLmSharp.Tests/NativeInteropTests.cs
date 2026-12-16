@@ -1475,7 +1475,7 @@ public sealed class SpeculativeDecodingBenchmarkTests(ITestOutputHelper output)
             Backend = LiteRtBackend.Parse(backend),
             MaxNumTokens = 2048,
             EnableBenchmark = true,
-            EnableSpeculativeDecoding = speculative,
+            SpeculativeDecoding = speculative ? new() { Mode = LiteRtSpeculativeDecodingMode.On } : null,
             // The default disk cache on both legs, as an app would run (the v0.13.1 drafter cache
             // collision on WebGPU, upstream #2572, is fixed since v0.14.0).
         });

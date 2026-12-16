@@ -372,7 +372,9 @@ internal static class LiteRtChatMapping
             && !streamToolCalls && visualTokenBudget == 0 && !filterThinkingFromKvCache && !keepThinkingInContext
             && extraContext is null
             && thinkingTokenBudget is null && promptTemplate is null && constraintProvider is null
+#pragma warning disable CS0618 // the template still carries the deprecated flag
             && template?.EnableSpeculativeDecoding is null && template?.SpeculativeDecoding is null)
+#pragma warning restore CS0618
             return null;
 
         return new LiteRtConversationOptions
@@ -394,7 +396,9 @@ internal static class LiteRtChatMapping
             ThinkingTokenBudget = thinkingTokenBudget,
             PromptTemplate = promptTemplate,
             ConstraintProvider = constraintProvider,
+#pragma warning disable CS0618 // the template still carries the deprecated flag
             EnableSpeculativeDecoding = template?.EnableSpeculativeDecoding,
+#pragma warning restore CS0618
             SpeculativeDecoding = template?.SpeculativeDecoding,
         };
     }

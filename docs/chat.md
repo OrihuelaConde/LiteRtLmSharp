@@ -293,7 +293,11 @@ yourself to decode the same way with either file.
 
 The rebuilt file also declares a minimum runtime version of 0.20.0. LiteRtLmSharp 1.3.0, which carries
 LiteRT-LM v0.18.0, fails to load it on CPU and GPU, with errors about the file's weights and not about the
-version. The rebuilt gemma-4-E4B-it file wasn't read or loaded.
+version. The rebuilt gemma-4-E4B-it file declares thinking, tools, the same sampler and the same minimum runtime;
+with LiteRT-LM v0.20.1 it loaded and answered on CPU and GPU (win-x64), and 1.3.0 fails to load it with the
+same errors. 1.3.0 loads both files
+from the revision before the rebuild: see
+[Gemma 4 files and LiteRtLmSharp 1.3.0](https://github.com/OrihuelaConde/LiteRtLmSharp#gemma-4-files-and-litertlmsharp-130).
 
 For a language model, `MaxContextTokens` is the context size the metadata sets or, when the metadata sets
 none, the runtime's default of 4,096, capped by the size of a static model graph. So 4,096 can be either a
