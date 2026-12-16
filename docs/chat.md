@@ -175,7 +175,7 @@ below the cap. Vision runs on CPU or GPU; some models constrain their audio back
 December 13, 2026 declare CPU as their only audio backend, so `AudioBackend = LiteRtBackend.Gpu` fails engine
 creation for them on any platform: keep audio on CPU when the main backend is GPU. The gemma-4-E2B-it file
 rebuilt on December 14, 2026 declares CPU and GPU for audio, and with it an engine with audio on the GPU loaded
-and took in an audio clip (LiteRT-LM v0.20.1, win-x64; other platforms weren't measured).
+and took in an audio clip (LiteRT-LM v0.20.1; win-x64, and osx-arm64 on Metal in the repository's CI).
 `LiteRtModelInfo.SupportedBackends` shows what a file declares.
 
 A plain `CreateConversation()` can send attachments, and you don't have to set a sampler or output cap.

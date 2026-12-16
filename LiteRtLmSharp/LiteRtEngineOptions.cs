@@ -53,7 +53,8 @@ public sealed record LiteRtEngineOptions
     /// [cpu]" even when <see cref="Backend"/> is GPU — on any platform, not a win-x64 quirk. Use
     /// <see cref="LiteRtBackend.Cpu"/> for such models; the vision encoder has no such constraint and
     /// runs on GPU. The gemma-4 E2B file rebuilt on December 14, 2026 declares CPU and GPU for audio, and an
-    /// engine with audio on the GPU loaded and took in an audio clip (LiteRT-LM v0.20.1, win-x64).
+    /// engine with audio on the GPU loaded and took in an audio clip (LiteRT-LM v0.20.1; win-x64, and osx-arm64
+    /// on Metal in the repository's CI).
     /// <see cref="LiteRtModelInfo.SupportedBackends"/> shows what a file declares. Maps to the <c>audio_backend_str</c> parameter of the C API
     /// <c>engine_settings_create</c>.</para>
     /// </remarks>
