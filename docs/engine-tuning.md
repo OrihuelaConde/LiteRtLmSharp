@@ -248,6 +248,11 @@ What to know about the device names:
 
 - A device name exists from the load until the engine is disposed and its last conversation or session is
   gone. It's visible to the other processes of the same Windows sign-in session.
+- Engines whose models sit in the same folder share that folder's name. Each engine adds its own definition
+  and removes it when it goes: with a chat engine and an embedding engine loaded from one folder, disposing
+  either left the other working, on CPU and GPU.
+- For a model file with a non-ASCII name, the cache file's name comes from the file's full path. If you move or
+  rename the folder, the cache is built again, and the earlier cache file stays until you delete it.
 - If the process is killed, the name stays until the user signs out. It points at the same folder or file,
   and a later run defines it again and removes its own definition.
 - An error message that the runtime writes can show the device name in place of the path.
