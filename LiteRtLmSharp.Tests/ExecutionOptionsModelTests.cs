@@ -2,10 +2,6 @@ using System.Text;
 using Xunit;
 using Xunit.Abstractions;
 
-// The speculative decoding tests here set the deprecated EnableSpeculativeDecoding on purpose: it has to keep
-// working until it is removed.
-#pragma warning disable CS0618
-
 namespace LiteRtLmSharp.Tests;
 
 /// <summary>
@@ -42,6 +38,9 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         Assert.Contains("Paris", conv.Send("What is the capital of France? One word.").Text, StringComparison.OrdinalIgnoreCase);
     }
 
+    // The speculative decoding tests set the deprecated EnableSpeculativeDecoding on purpose: it has to keep
+    // working until it is removed.
+#pragma warning disable CS0618
     /// <summary>
     /// Per-conversation speculative decoding on an engine loaded without it. <c>true</c> loads the MTP
     /// drafter for that conversation: on CPU the engine gets a cache directory of its own, and the drafter's
@@ -240,6 +239,8 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         using var plain = engine.CreateConversation(new LiteRtConversationOptions { MaxOutputTokens = 8 });
         Assert.False(string.IsNullOrEmpty(plain.Send("Say hello.").Text));
     }
+
+#pragma warning restore CS0618
 
     /// <summary>
     /// A per-image <see cref="LiteRtConversationOptions.VisualTokenBudget"/> downscales images to a smaller

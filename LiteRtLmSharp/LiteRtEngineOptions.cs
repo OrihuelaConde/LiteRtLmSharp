@@ -308,7 +308,8 @@ public sealed record LiteRtEngineOptions
     /// v0.13.1).
     /// </para>
     /// <para>
-    /// Sampling with speculative decoding, measured on LiteRT-LM v0.20.0 with gemma-4 E2B on win-x64:
+    /// Sampling with speculative decoding in mode On with lenience 0, measured on LiteRT-LM v0.20.0 with gemma-4
+    /// E2B on win-x64:
     /// </para>
     /// <list type="bullet">
     /// <item><description>CPU (turned on per conversation): a sampled reply follows the conversation's seed

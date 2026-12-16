@@ -10,6 +10,32 @@ public class SpeculativeDecodingOptionsTests
     // Registers the native library resolver, as every test class that calls LiteRtLmNative directly does.
     static SpeculativeDecodingOptionsTests() => LiteRtEngine.SetMinLogLevel(3);
 
+    /// <summary>The compiler contract of the options: the lenience is experimental under its own diagnostic id and
+    /// guide link, the mode and the type are not, and the deprecated on/off switch warns and still compiles. A
+    /// consumer suppresses the id by name, so it must not change.</summary>
+    [Fact]
+    public void Markers_LenienceIsExperimental_AndTheOldSwitchIsObsoleteAsAWarning()
+    {
+        var experimental = typeof(LiteRtSpeculativeDecodingOptions).GetProperty(nameof(LiteRtSpeculativeDecodingOptions.Lenience))!
+            .GetCustomAttributes(typeof(System.Diagnostics.CodeAnalysis.ExperimentalAttribute), inherit: false)
+            .Cast<System.Diagnostics.CodeAnalysis.ExperimentalAttribute>().Single();
+        Assert.Equal("LITERTLM004", experimental.DiagnosticId);
+        Assert.Equal("https://orihuelaconde.github.io/LiteRtLmSharp/speculative-decoding.html#experimental-lenience", experimental.UrlFormat);
+        Assert.Empty(typeof(LiteRtSpeculativeDecodingOptions).GetProperty(nameof(LiteRtSpeculativeDecodingOptions.Mode))!
+            .GetCustomAttributes(typeof(System.Diagnostics.CodeAnalysis.ExperimentalAttribute), inherit: false));
+        Assert.Empty(typeof(LiteRtSpeculativeDecodingOptions)
+            .GetCustomAttributes(typeof(System.Diagnostics.CodeAnalysis.ExperimentalAttribute), inherit: false));
+
+        foreach (Type options in new[] { typeof(LiteRtEngineOptions), typeof(LiteRtConversationOptions) })
+        {
+            var obsolete = options.GetProperty("EnableSpeculativeDecoding")!
+                .GetCustomAttributes(typeof(ObsoleteAttribute), inherit: false).Cast<ObsoleteAttribute>().Single();
+            Assert.False(obsolete.IsError);
+            Assert.Contains("SpeculativeDecoding", obsolete.Message);
+            Assert.Empty(options.GetProperty("SpeculativeDecoding")!.GetCustomAttributes(typeof(ObsoleteAttribute), inherit: false));
+        }
+    }
+
     [Theory]
     [InlineData(-0.01f)]
     [InlineData(1.01f)]

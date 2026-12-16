@@ -283,7 +283,7 @@ internal static class LiteRtChatMapping
     /// <see cref="ChatOptions.MaxOutputTokens"/> continues to map per-send (see below), overriding it.</item>
     /// <item><b>LoraPath</b> / <b>AudioLoraPath</b> / <b>StreamToolCalls</b> / <b>VisualTokenBudget</b> /
     /// <b>FilterThinkingFromKvCache</b> / <b>KeepThinkingInContext</b> / <b>ExtraContext</b> / <b>ThinkingTokenBudget</b> /
-    /// <b>PromptTemplate</b> / <b>EnableSpeculativeDecoding</b> / <b>SpeculativeDecoding</b>: template only — MEAI has
+    /// <b>PromptTemplate</b> / <b>SpeculativeDecoding</b> / the deprecated <b>EnableSpeculativeDecoding</b>: template only — MEAI has
     /// no per-request surface for them.</item>
     /// <item><b>ConstraintProvider</b>: armed automatically (LlGuidance) when the request carries a
     /// JSON-schema <see cref="ChatOptions.ResponseFormat"/> (see <see cref="ToConstraint"/>), else taken from
