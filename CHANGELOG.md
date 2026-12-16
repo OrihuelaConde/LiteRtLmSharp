@@ -288,10 +288,13 @@ later release. The C# compiler reports each use as an error until you suppress t
   no longer leaves its new conversation in the store. The caller never received that conversation's id.
 - **`LiteRtModelInfo.DefaultSampler` with values that aren't finite.** It is `null` when the model file declares
   a sampler with an infinite top-p or temperature, as it already was for NaN.
-- **Paths with non-ASCII characters on Windows are documented.** A cache folder whose path has non-ASCII
-  characters makes `LiteRtEngine.Load` fail, and a model path with non-ASCII characters fails `Load` on the GPU
-  and loads on the CPU without a usable compiled cache (measured with ANSI code page 1252; the same with
-  v0.18.0). The docs didn't mention it. See
+- **Models and cache folders in paths with non-ASCII characters on Windows.** In 1.3.0, with a model in a folder
+  such as `C:\Users\José`, a chat or embedding engine failed to load on the GPU, loaded on the CPU without a
+  usable compiled cache, and failed with a cache folder in such a path (ANSI code page 1252); the docs didn't
+  mention it. `LiteRtEngine.Load` and `LiteRtEmbeddingEngine.Load` now give the runtime an ASCII spelling of
+  those paths: a folder's 8.3 short path, or a DOS device name that exists while the engine is alive. Measured
+  on win-x64 with Qwen3-0.6B and EmbeddingGemma 2, CPU and GPU: the engines load, write their cache and reuse
+  it. See
   [Model and cache paths on Windows](https://orihuelaconde.github.io/LiteRtLmSharp/engine-tuning.html#model-and-cache-paths-on-windows).
 - **The license notices include Dawn.** `THIRD-PARTY-NOTICES.md` reproduces the license of Dawn, which includes
   Tint, and names SPIRV-Tools, for the win-x64, linux-x64, linux-arm64 and osx-arm64 packages.

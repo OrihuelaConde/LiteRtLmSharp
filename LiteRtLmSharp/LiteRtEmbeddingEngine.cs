@@ -83,22 +83,35 @@ public sealed class LiteRtEmbeddingEngine : IDisposable
                 $"'{options.ModelPath}' is a language model: load it with LiteRtEngine.Load. LiteRtEmbeddingEngine " +
                 "needs an embedding model, such as EmbeddingGemma 2.", nameof(options));
 
-        nint enginePtr = CreateNativeEngine(options);
+        // On Windows, a model or cache path with characters outside ASCII reaches the runtime under an ASCII
+        // spelling (see NarrowPath.PlanEnginePaths), which the native engine uses until it is deleted.
+        NarrowPath.EnginePaths paths = NarrowPath.PlanEnginePaths(options.ModelPath, options.Cache.NativeValue);
+        nint enginePtr;
+        try
+        {
+            enginePtr = CreateNativeEngine(options, paths);
+        }
+        catch
+        {
+            NarrowPath.RemoveAliases(paths.Aliases);
+            throw;
+        }
         // The model file counts as held until the native engine is deleted (see LoadedModelPaths).
         return new LiteRtEmbeddingEngine(
-            new EmbeddingEngineHandle(enginePtr, LoadedModelPaths.Default.Add(options.ModelPath)), info?.EmbeddingDimension);
+            new EmbeddingEngineHandle(enginePtr, LoadedModelPaths.Default.Add(options.ModelPath), paths.Aliases),
+            info?.EmbeddingDimension);
     }
 
-    private static unsafe nint CreateNativeEngine(LiteRtEmbeddingEngineOptions options)
+    private static unsafe nint CreateNativeEngine(LiteRtEmbeddingEngineOptions options, NarrowPath.EnginePaths paths)
     {
         nint settingsPtr;
         NativeError.ThrowIfFailed(
             LiteRtLmNative.litert_lm_embedding_engine_settings_create(
-                options.ModelPath, options.Backend.Value, null, null, &settingsPtr),
+                paths.ModelPath, options.Backend.Value, null, null, &settingsPtr),
             nameof(LiteRtLmNative.litert_lm_embedding_engine_settings_create));
 
         using var settings = new EmbeddingEngineSettingsHandle(settingsPtr);
-        if (options.Cache.NativeValue is { } cacheDir)
+        if (paths.CacheDir is { } cacheDir)
             NativeError.ThrowIfFailed(
                 LiteRtLmNative.litert_lm_embedding_engine_settings_set_cache_dir(settings.Ptr, cacheDir),
                 nameof(LiteRtLmNative.litert_lm_embedding_engine_settings_set_cache_dir));
@@ -415,10 +428,11 @@ public sealed class LiteRtEmbeddingEngine : IDisposable
 public sealed record LiteRtEmbeddingEngineOptions
 {
     /// <summary>Gets the path to the embedding model's <c>.litertlm</c> file. Must be set.</summary>
-    /// <remarks>On Windows, unless the process uses the UTF-8 code page, keep the path to ASCII characters: with a
-    /// character outside ASCII in the path, a chat engine failed to load on GPU and wrote no compiled cache, or one
-    /// under a garbled name, on CPU, as <see cref="LiteRtEngineOptions.ModelPath"/> describes. An embedding engine
-    /// was not measured with such a path.</remarks>
+    /// <remarks>On Windows, a path with characters outside ASCII works, as
+    /// <see cref="LiteRtEngineOptions.ModelPath"/> describes: the binding gives the runtime an ASCII spelling of
+    /// it. Measured with EmbeddingGemma 2 in a folder with an accented letter (LiteRT-LM v0.20.1, win-x64, ANSI
+    /// code page 1252): without the ASCII spelling, the engine failed to load on the GPU and wrote no compiled
+    /// cache on the CPU; with it, it loaded and reused its cache on both.</remarks>
     public string ModelPath { get; init; } = "";
 
     /// <summary>Gets the backend to run the model on. Defaults to <see cref="LiteRtBackend.Cpu"/>.</summary>

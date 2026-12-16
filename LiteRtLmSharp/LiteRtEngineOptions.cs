@@ -7,13 +7,13 @@ public sealed record LiteRtEngineOptions
     /// <see cref="LiteRtEngine.Load"/> throws <see cref="System.ArgumentException"/> when it is empty.
     /// (Deliberately not <c>required</c>: the native API has other model sources — e.g. loading from a file
     /// descriptor, which this binding does not expose — that would be added here as sibling properties.)</summary>
-    /// <remarks>On Windows, unless the process uses the UTF-8 code page, keep the path to ASCII characters.
-    /// Measured with LiteRT-LM v0.20.0 and v0.18.0 under the ANSI code page 1252: with a character
-    /// outside ASCII in a folder name or in the file name, a GPU engine failed to load, also with
-    /// <see cref="LiteRtCache.Disabled"/>. A CPU engine loaded, but with such a folder name it wrote no compiled
-    /// cache, and with such a file name it wrote its cache under a garbled name without the file's modification
-    /// time and size (see <see cref="Cache"/>), so the cache name does not follow a change of the model
-    /// file.</remarks>
+    /// <remarks>On Windows, a path with characters outside ASCII, such as an accented letter in the user name,
+    /// works: unless the process uses the UTF-8 code page, the binding gives the runtime an ASCII spelling of
+    /// the same file, the folder's 8.3 short path or a DOS device name (<c>\\?\LiteRtLmSharp-…</c>) that exists
+    /// while the engine is alive. Without it, the runtime (LiteRT-LM v0.18.0 to v0.20.1, ANSI code page 1252)
+    /// failed to load such a model on the GPU and left no usable compiled cache on the CPU. With a file name
+    /// outside ASCII, the compiled cache files carry the device name in place of the file's name. See
+    /// <c>docs/engine-tuning.md</c>, "Model and cache paths on Windows".</remarks>
     public string ModelPath { get; init; } = "";
 
     /// <summary>Backend to run the model on. Defaults to <see cref="LiteRtBackend.Cpu"/>. Use

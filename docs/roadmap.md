@@ -225,7 +225,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
    note above). (d) The Android packaging check requires error messages of the OpenCL sampler's own source in
    the arm64 library, which shows that the sampler code is linked in, not that it works; a GPU run on a device
    does. Planned for 1.4.0, in a separate pull request: (e) loading a model from a path with non-ASCII
-   characters on Windows on the GPU (see
+   characters on Windows on the GPU: done, with the cache folder and the embedding engine too (see
    [Model and cache paths on Windows](engine-tuning.md#model-and-cache-paths-on-windows)); (f) an option to keep a reply's
    reasoning in the context (`FilterThinkingFromKvCache = false` has no effect): done,
    `LiteRtConversationOptions.KeepThinkingInContext`; (g) speculative decoding

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace LiteRtLmSharp.Native;
@@ -58,6 +59,124 @@ internal static partial class NarrowPath
         if (!DefineDosDeviceW(DDD_NO_BROADCAST_SYSTEM, device, target))
             return new Lease(bytes, false, null, null);
         return new Lease(NullTerminated(Encoding.ASCII.GetBytes(@"\\?\" + device)), true, device, target);
+    }
+
+    /// <summary>
+    /// The model path and the cache folder an engine passes to the runtime, and the DOS device names that back
+    /// them. The runtime decodes these paths in the active ANSI code page in some places and as UTF-8 in others
+    /// (LiteRT-LM v0.20.1), so on Windows a path with characters outside ASCII fails or loses its compiled cache
+    /// unless the code page is UTF-8: the GPU backend fails to load the model, the CPU backend writes no cache
+    /// or one with a garbled name, and a cache folder is reported as missing. An ASCII spelling of the same
+    /// locations avoids all three.
+    /// </summary>
+    /// <param name="ModelPath">The model path for <c>litert_lm_engine_settings_create</c>.</param>
+    /// <param name="CacheDir">The value for <c>litert_lm_engine_settings_set_cache_dir</c>, or <c>null</c> to
+    /// leave the runtime's default (next to the model).</param>
+    /// <param name="Aliases">The DOS device names defined for this engine, to remove once the native engine is
+    /// deleted: the engine opens its model and cache files again after it is created.</param>
+    internal readonly record struct EnginePaths(string ModelPath, string? CacheDir, (string Device, string Target)[] Aliases);
+
+    /// <summary>
+    /// Plans the paths of an engine. Off Windows, when the ANSI code page is UTF-8, and for ASCII paths, the
+    /// paths go through unchanged. Otherwise:
+    /// <list type="bullet">
+    /// <item><description>A folder with characters outside ASCII is replaced by its 8.3 short path when the volume
+    /// keeps an ASCII one, else by a DOS device name for the folder (<c>\\?\LiteRtLmSharp-&lt;hash&gt;</c>). The
+    /// file name stays, so the compiled cache keeps its name and its place next to the model.</description></item>
+    /// <item><description>A model file whose own name has characters outside ASCII gets a DOS device name that
+    /// keeps the extension, by which the runtime recognizes the format. The cache then cannot sit next to the
+    /// device name, so the default cache location becomes the model's folder, given explicitly; the cache files
+    /// carry the device name, which is the same on every run because it is derived from the path.</description></item>
+    /// <item><description>A cache folder with characters outside ASCII is replaced like a model folder.</description></item>
+    /// </list>
+    /// When a device name cannot be defined, the path goes through unchanged and the runtime reports its own error.
+    /// </summary>
+    /// <param name="modelPath">The model path as the caller gave it.</param>
+    /// <param name="cacheValue"><see cref="LiteRtCache.NativeValue"/>: <c>null</c> for the default, a token that
+    /// starts with <c>':'</c>, or a folder.</param>
+    internal static EnginePaths PlanEnginePaths(string modelPath, string? cacheValue)
+    {
+        if (!OperatingSystem.IsWindows() || GetACP() == CP_UTF8)
+            return new EnginePaths(modelPath, cacheValue, []);
+        return PlanEnginePathsOnWindows(modelPath, cacheValue);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static EnginePaths PlanEnginePathsOnWindows(string modelPath, string? cacheValue)
+    {
+        var aliases = new List<(string Device, string Target)>();
+        EnginePaths plan = PlanEnginePaths(
+            modelPath, cacheValue,
+            directory => ShortPath(directory),
+            (target, suffix) =>
+            {
+                string device = DeviceName(target, suffix);
+                string extended = ExtendedPath(target);
+                if (!DefineDosDeviceW(DDD_NO_BROADCAST_SYSTEM, device, extended))
+                    return null;
+                aliases.Add((device, extended));
+                return @"\\?\" + device;
+            });
+        return plan with { Aliases = [.. aliases] };
+    }
+
+    /// <summary>The planning rules of <see cref="PlanEnginePaths(string, string?)"/> for a process whose ANSI code
+    /// page is not UTF-8, with the two Windows calls passed in: <paramref name="shortPath"/> returns the 8.3 short
+    /// path of a folder or <c>null</c>, and <paramref name="alias"/> defines a device name for a target, with a
+    /// suffix to append to the name, and returns its path or <c>null</c> on failure.</summary>
+    internal static EnginePaths PlanEnginePaths(
+        string modelPath, string? cacheValue, Func<string, string?> shortPath, Func<string, string, string?> alias)
+    {
+        string model = modelPath;
+        string? cache = cacheValue;
+        if (!IsAscii(modelPath))
+        {
+            string full = Path.GetFullPath(modelPath);
+            string file = Path.GetFileName(full);
+            if (Path.GetDirectoryName(full) is { } directory && AsciiDirectory(directory) is { } asciiDirectory)
+            {
+                if (IsAscii(file))
+                {
+                    model = Path.Combine(asciiDirectory, file);
+                }
+                else
+                {
+                    string extension = Path.GetExtension(file);
+                    if (alias(full, IsAscii(extension) ? extension : "") is { } fileAlias)
+                    {
+                        model = fileAlias;
+                        cache ??= asciiDirectory;
+                    }
+                }
+            }
+        }
+        if (cacheValue is { Length: > 0 } && cacheValue[0] != ':' && !IsAscii(cacheValue))
+            cache = AsciiDirectory(Path.GetFullPath(cacheValue)) ?? cacheValue;
+        return new EnginePaths(model, cache, []);
+
+        string? AsciiDirectory(string directory) =>
+            IsAscii(directory) ? directory
+            : shortPath(directory) is { } shortened && IsAscii(shortened) ? shortened
+            : alias(directory, "");
+    }
+
+    /// <summary>The device name for a target: the same for the same path on every run and in every process, so
+    /// the cache files of a model whose name carries it are found again. Two processes that define the same name
+    /// stack their definitions, and each removes its own.</summary>
+    internal static string DeviceName(string target, string suffix)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(target.ToUpperInvariant()));
+        return $"LiteRtLmSharp-{Convert.ToHexString(hash, 0, 8)}{suffix}";
+    }
+
+    /// <summary>Removes the device names of an engine's <see cref="EnginePaths"/>. Safe to call from a finalizer:
+    /// it touches only the strings it is given.</summary>
+    internal static void RemoveAliases((string Device, string Target)[]? aliases)
+    {
+        if (aliases is null || !OperatingSystem.IsWindows())
+            return;
+        foreach ((string device, string target) in aliases)
+            DefineDosDeviceW(DDD_REMOVE_DEFINITION | DDD_EXACT_MATCH_ON_REMOVE | DDD_NO_BROADCAST_SYSTEM, device, target);
     }
 
     /// <summary>

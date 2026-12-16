@@ -104,7 +104,9 @@ internal sealed class EngineLiveness
 /// <summary>The native chat engine. <paramref name="modelPathKey"/> is the key
 /// <see cref="LoadedModelPaths.Add"/> returned for the engine's model file, or <c>null</c> when nothing was
 /// counted.</summary>
-internal sealed class EngineHandle(nint handle, bool allowMultiple, string? modelPathKey = null) : LiteRtLmHandle(handle)
+internal sealed class EngineHandle(
+    nint handle, bool allowMultiple, string? modelPathKey = null, (string Device, string Target)[]? pathAliases = null)
+    : LiteRtLmHandle(handle)
 {
     protected override bool ReleaseHandle()
     {
@@ -119,6 +121,9 @@ internal sealed class EngineHandle(nint handle, bool allowMultiple, string? mode
         // The model file stops counting as held only once the native engine is gone.
         if (modelPathKey is not null)
             LoadedModelPaths.Default.Release(modelPathKey);
+        // The device names that stood in for the model and cache paths (see NarrowPath.EnginePaths) go last: the
+        // native engine used them until it was deleted.
+        NarrowPath.RemoveAliases(pathAliases);
         return true;
     }
 }
@@ -297,13 +302,16 @@ internal sealed class EmbeddingEngineSettingsHandle(nint handle) : LiteRtLmHandl
 /// releasing it must never free the chat engine's slot. <paramref name="modelPathKey"/> is the key
 /// <see cref="LoadedModelPaths.Add"/> returned for the engine's model file, or <c>null</c> when nothing was
 /// counted.</summary>
-internal sealed class EmbeddingEngineHandle(nint handle, string? modelPathKey = null) : LiteRtLmHandle(handle)
+internal sealed class EmbeddingEngineHandle(
+    nint handle, string? modelPathKey = null, (string Device, string Target)[]? pathAliases = null) : LiteRtLmHandle(handle)
 {
     protected override bool ReleaseHandle()
     {
         LiteRtLmNative.litert_lm_embedding_engine_delete(handle);
         if (modelPathKey is not null)
             LoadedModelPaths.Default.Release(modelPathKey);
+        // As in EngineHandle: the device names go once the native engine is gone.
+        NarrowPath.RemoveAliases(pathAliases);
         return true;
     }
 }
