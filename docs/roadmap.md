@@ -849,9 +849,10 @@ states are as of 2026-10-12.
   a sampler no longer gives the argmax reply; it records section hashes, so model sync reports an identical
   local file as up to date; it declares GPU as an audio backend next to CPU, and an engine with audio on the GPU
   loaded and the audio test passed (the earlier file allows audio on CPU only); an open-ended "count and do not stop" prompt is answered with "1", so two context
-  tests got another prompt; in CI, the win-x64 CPU step takes 40 minutes instead of 20 and the others a few
-  minutes more (a first local CPU run took 36 minutes instead of 21, a later one 21 again; the decode speed is
-  the same, and the cause was not established). 1.3.0 (LiteRT-LM v0.18.0) fails to load the rebuilt file on CPU and GPU. CI downloads the
+  tests got another prompt. The suite's duration does not follow the file: in CI the win-x64 CPU step took 39
+  minutes with the earlier file on 2026-11-27, 20 minutes in one run with it on 2026-12-16, and 38 to 41 minutes
+  in four runs with the rebuilt file; locally one CPU run with the rebuilt file took 36 minutes and the next 21,
+  as with the earlier file, at the same decode speed. 1.3.0 (LiteRT-LM v0.18.0) fails to load the rebuilt file on CPU and GPU. CI downloads the
   rebuilt file from a pinned revision. The figures in the docs come from the earlier file. The rebuilt E4B
   file was not run. The MAUI sample downloads from `main`, so it gets the rebuilt files. Before the rebuild, the
   base files were unchanged since our first download; the 2026-08-31 E2B commit only added a Tensor G6 variant. **EmbeddingGemma 2** bundles appeared
