@@ -187,8 +187,9 @@ A failure other than a cut leaves this block with the exception, so dispose `cha
 
 > **Note:** With LiteRT-LM v0.20.0, sending the cut message again, as it was, gave a correct reply on the GPU
 > backend in 100 of 100 runs. That was measured on win-x64 (WebGPU on Direct3D 12, one NVIDIA RTX 3080) with
-> gemma-4 E2B and `Float32`. Other GPUs, `Float16` and other models were not measured, and the upstream issue
-> ([LiteRT-LM #4394](https://github.com/google-ai-edge/LiteRT-LM/issues/4394)) is still open.
+> gemma-4 E2B and `Float32`. Other GPUs, `Float16` and other models were not measured here. Google closed the
+> upstream issue ([LiteRT-LM #4394](https://github.com/google-ai-edge/LiteRT-LM/issues/4394)) as resolved in
+> v0.20.0, after confirming it on an Apple M4 GPU.
 >
 > With LiteRT-LM v0.18.0, the version in LiteRtLmSharp 1.3.0, the GPU backend returned a wrong reply, with no
 > error, in 25 of 25 runs of the same cases. The failure appeared when all of these held:

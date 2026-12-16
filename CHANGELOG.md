@@ -192,10 +192,10 @@ later release. The C# compiler reports each use as an error until you suppress t
   - **Repeating a processed message on a GPU clone.** On the GPU, a clone's first send that repeats a message the
     conversation had already processed, after another conversation generated, gave a correct reply in 100 of 100
     runs (60 direct clones, 40 through the stateful chat client). With v0.18.0, the same sequence gave a wrong
-    reply in 25 of 25. The upstream issue,
-    [LiteRT-LM #4394](https://github.com/google-ai-edge/LiteRT-LM/issues/4394), is still open: it did not
-    reproduce with v0.20.0 on the GPU measured (win-x64, WebGPU on Direct3D 12, NVIDIA RTX 3080, gemma-4 E2B,
-    Float32). Other GPUs and Float16 activations were not measured.
+    reply in 25 of 25. Google closed the upstream issue,
+    [LiteRT-LM #4394](https://github.com/google-ai-edge/LiteRT-LM/issues/4394), as resolved in v0.20.0, after it
+    stopped reproducing here (win-x64, WebGPU on Direct3D 12, NVIDIA RTX 3080, gemma-4 E2B, Float32) and on
+    their Apple M4 GPU. The binding wasn't measured on other GPUs or with Float16 activations.
   - **The first load after the upgrade rewrites the compiled cache.** LiteRT-LM v0.18.0 and v0.20.0 name cache
     files the same way, after the model file's name, modification time and size, and each version rewrites
     the files that the other wrote, once. On the GPU, the program cache file grows instead of being replaced.

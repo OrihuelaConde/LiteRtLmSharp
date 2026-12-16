@@ -218,9 +218,9 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
    LiteRT-LM v0.20.1 (C API 1.1.0; the work was done on v0.20.0 and the pin moved to the v0.20.1 patch release
    on 2026-12-16), adds raw sessions with experimental checkpoints and experimental model
    sync, and carries the engine-usage changes of pull request #15. Open: (a) android-arm64 on a device with
-   v0.20.0; only the x86_64 emulator has run it. (b) LiteRT-LM#4394 is still open upstream: it did not
-   reproduce with v0.20.0 on the one GPU measured, and other GPUs and `Float16` activations were not
-   measured. (c) The speculative decoding config (`Adaptive` mode, lenience) is not wrapped, and
+   v0.20.0; only the x86_64 emulator has run it. (b) LiteRT-LM#4394 was closed upstream on 2026-11-30 as resolved in v0.20.0: it did not
+   reproduce here on the one GPU measured, nor on Google's Apple M4 GPU; the OpenCL backend of Android and
+   `Float16` activations were not measured. (c) The speculative decoding config (`Adaptive` mode, lenience) is not wrapped, and
    `EnableSpeculativeDecoding` relies on the two setters that C API 1.0.0 deprecated (see the C API coverage
    note above). (d) The Android packaging check requires error messages of the OpenCL sampler's own source in
    the arm64 library, which shows that the sampler code is linked in, not that it works; a GPU run on a device
@@ -242,7 +242,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
 -5. **AFTER 1.3.0 (open as of 2026-10-12).** (a) ✅ Pull request #15, the first external contribution
    (opt-in second engine, non-blocking `TokenCount`, sampler diagnostics), was merged on
    2026-11-24 and ships in 1.4.0 (see -6). (b) Embeddings demo in the
-   MAUI sample. (c) Upstream answer to LiteRT-LM#3929 (EmbeddingGemma 2 prefixes), see the watchlist;
+   MAUI sample. (c) LiteRT-LM#3929 (EmbeddingGemma 2 prefixes) was answered on 2026-12-14, see the watchlist;
    #3932 (CPU sampler types) was closed as fixed in v0.20.0. (d) Carried over: iOS on a device, osx-arm64 as a NuGet package, linux-x64 GPU
    on real hardware with the official libraries. The 1.3.0 announcement went out on X with the card kept in
    `assets/release-card/`.
@@ -283,8 +283,8 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
      handles, outside the one-engine gate; serialized and thread-safe, async variants), `LiteRtModelInfo`
      (metadata without loading), MEAI `LiteRtEmbeddingGenerator` + `AddLiteRtEmbeddingGenerator`, SK
      `AddLiteRtEmbeddingGenerator` (keyed with `serviceId`); 44 more C functions (166/212). The binding
-     does not add task instructions: the model card and the LiteRT-LM guide list different ones, so
-     `docs/embeddings.md` cites both. Measured with EmbeddingGemma 2 Text 270M (i9-14900K / RTX 3080,
+     does not add task instructions: the model card and the LiteRT-LM guide listed different ones at the
+     time (LiteRT-LM#3929; the guide now matches the model card). Measured with EmbeddingGemma 2 Text 270M (i9-14900K / RTX 3080,
      `Float32` on GPU): CPU load 0.15 s, one sentence 35 ms, ~300 words 150 ms; GPU load 2.4 to 3.3 s,
      15 ms, 32 ms; a batch costs the same as single calls (the runtime loops, and still does in LiteRT-LM
      v0.20.0); the default input limit
@@ -838,7 +838,8 @@ states are as of 2026-10-12.
 - **#3173** (LoRA slots in the gemma-4 bundles) and **#2149** (our data posted 2026-09-05): no response.
 - **#3929** (filed 2026-10-12): the EmbeddingGemma 2 task prefixes in the LiteRT-LM guide differ from the
   model card's, and upstream's own `js/apps/embedding_search` demo uses the model card's pair. Asked
-  which set is canonical. When they answer, align [embeddings.md](embeddings.md), which documents both.
+  which set is canonical. Closed on 2026-12-14: Google changed the guide to match the model card, and
+  [embeddings.md](embeddings.md) now lists the model card's set only.
 - **PR #2552** (listing in upstream's bindings table): untouched since June.
 - **Gemma 4 bundles:** the base `.litertlm` files are unchanged (E2B and E4B byte-identical in size to
   ours); the 2026-08-31 E2B commit only added a Tensor G6 variant. **EmbeddingGemma 2** bundles appeared

@@ -69,34 +69,39 @@ for: a search query and the documents it searches are embedded differently. The 
 the instruction, so prepend it to every text yourself. Without it the model still works, at lower
 quality according to the model card.
 
-Two official sources list different instructions:
+The model card ([google/embeddinggemma-2](https://huggingface.co/google/embeddinggemma-2)) lists the
+instructions:
 
-| Use | Model card ([google/embeddinggemma-2](https://huggingface.co/google/embeddinggemma-2)) | [LiteRT-LM guide](https://developers.google.com/edge/litert-lm/embedding_models) |
-|---|---|---|
-| Search query | <code>task: search result &#124; query: </code> | <code>task: search query &#124; text: </code> |
-| Document to search | <code>title: none &#124; text: </code> (or <code>title: {title} &#124; text: </code>) | <code>task: search result &#124; text: </code> |
-| Question answering query | <code>task: question answering &#124; query: </code> | (not listed) |
-| Fact checking query | <code>task: fact checking &#124; query: </code> | (not listed) |
-| Code search query | <code>task: code retrieval &#124; query: </code> | (not listed) |
-| Classification | <code>task: classification &#124; query: </code> | <code>task: classification &#124; text: </code> |
-| Clustering | <code>task: clustering &#124; query: </code> | <code>task: clustering &#124; text: </code> |
-| Sentence similarity | <code>task: sentence similarity &#124; query: </code> | <code>task: sentence similarity &#124; text: </code> |
+| Use | Instruction |
+|---|---|
+| Search query | <code>task: search result &#124; query: </code> |
+| Document to search | <code>title: none &#124; text: </code> (or <code>title: {title} &#124; text: </code>) |
+| Question answering query | <code>task: question answering &#124; query: </code> |
+| Fact checking query | <code>task: fact checking &#124; query: </code> |
+| Code search query | <code>task: code retrieval &#124; query: </code> |
+| Classification | <code>task: classification &#124; query: </code> |
+| Clustering | <code>task: clustering &#124; query: </code> |
+| Sentence similarity | <code>task: sentence similarity &#124; query: </code> |
 
-The model card's set is also the one the model's Sentence Transformers configuration applies. On a small
-check of our own (24 questions against 32 passages, 8 of them distractors that share words with a
-question), both sets and no instruction at all ranked the right passage first 23 or 24 times; the model
-card's set separated it from the runner-up by the widest margin (mean cosine margin 0.096, against 0.093
-for the LiteRT-LM guide's set and 0.084 without instructions). Check on your own data before you
-commit to one.
+The model's Sentence Transformers configuration applies the same set. The
+[LiteRT-LM guide](https://developers.google.com/edge/litert-lm/embedding_models) listed a different set
+until December 2026 (for example, <code>task: search query &#124; text: </code> for a search query); Google
+changed the guide to match the model card. If you indexed documents with the guide's earlier set, embed
+them again with the model card's set, or keep using the earlier set for both the index and the queries.
 
-Whichever set you choose:
+On a small check of our own (24 questions against 32 passages, 8 of them distractors that share words
+with a question), the model card's set, the guide's earlier set and no instruction at all ranked the right
+passage first 23 or 24 times. The model card's set separated it from the runner-up by the widest margin
+(mean cosine margin 0.096, against 0.093 for the guide's earlier set and 0.084 without instructions).
+
+When you use the instructions:
 
 - Use the same set to index and to search. Changing the instructions, the model, the backend or
   `OutputDimensions` means embedding the stored documents again.
 - Trim leading and trailing whitespace from the text before you prepend the instruction.
 
-LiteRtLmSharp does not add the instructions for you, because the two sources disagree and the right
-choice depends on the model.
+LiteRtLmSharp does not add the instructions for you, because the right instruction depends on the model
+and on what the vector is for.
 
 ## Per-call options
 
