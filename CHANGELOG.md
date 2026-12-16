@@ -6,7 +6,7 @@ LiteRT-LM native version it wraps (see the compatibility table in the [README](R
 managed `LiteRtLmSharp` package and every `LiteRtLmSharp.runtime.<rid>` package share one version and
 are published together.
 
-## [Unreleased]
+## [1.4.0] — 2026-12-16
 
 This release moves the native runtime from LiteRT-LM v0.18.0 to v0.20.1, adds raw prefill-and-decode sessions
 with experimental checkpoints, and adds experimental model downloads and updates. No public member of 1.3.0 is

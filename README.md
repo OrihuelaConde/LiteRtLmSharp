@@ -44,8 +44,8 @@ package ships once on-device validation lands.</sub>
 ## Quick start
 
 ```xml
-<PackageReference Include="LiteRtLmSharp" Version="1.3.0" />
-<PackageReference Include="LiteRtLmSharp.runtime.win-x64" Version="1.3.0" />
+<PackageReference Include="LiteRtLmSharp" Version="1.4.0" />
+<PackageReference Include="LiteRtLmSharp.runtime.win-x64" Version="1.4.0" />
 <!-- or LiteRtLmSharp.runtime.linux-x64 / linux-arm64 / android-arm64 / android-x64 (emulator) / osx-arm64, per target -->
 ```
 
@@ -54,7 +54,7 @@ version number**. Which LiteRT-LM native build each release wraps:
 
 | LiteRtLmSharp | LiteRT-LM native |
 |---|---|
-| 1.4.0 (not yet published) | v0.20.1 (Google's official prebuilts) |
+| 1.4.0 | v0.20.1 (Google's official prebuilts) |
 | 1.3.0 | v0.18.0 (Google's official prebuilts) |
 | 1.2.0 | v0.16.0 (Google's official C API prebuilts) |
 | 1.1.1 | v0.14.0 |

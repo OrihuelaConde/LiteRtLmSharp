@@ -1,7 +1,7 @@
 # Project status and roadmap
 
-Last updated: 2026-12-16 (1.4.0 in preparation, not yet published: LiteRT-LM v0.20.1, raw sessions,
-model sync; latest on nuget.org: 1.3.0, LiteRT-LM v0.18.0). Source of truth for "what's done and what's pending".
+Last updated: 2026-12-16 (1.4.0: LiteRT-LM v0.20.1, raw sessions,
+model sync; before it, 1.3.0 with LiteRT-LM v0.18.0). Source of truth for "what's done and what's pending".
 
 ## Status per platform
 
@@ -20,8 +20,8 @@ model sync; latest on nuget.org: 1.3.0, LiteRT-LM v0.18.0). Source of truth for 
 constrained decoding; real-hardware results are from dev machines/devices. macOS GPU
 specifics and dates are in [§macOS validation](#actionable-next-steps-suggested-order) below.</sub>
 
-Native binaries are pinned to **LiteRT-LM v0.20.1** (C API 1.1.0) for 1.4.0, not yet published; 1.3.0, the
-latest on nuget.org, ships v0.18.0.
+Native binaries are pinned to **LiteRT-LM v0.20.1** (C API 1.1.0) since 1.4.0; 1.3.0
+ships v0.18.0.
 
 ## Versioning policy
 
@@ -53,7 +53,7 @@ new features, **patch** for binding-only fixes; tag the repo `v<version>` per pu
 | v0.18.0 options: per-image vision token cap (`MaxVisionTokensPerImage`), Metal residency (`EnableMetalResidencySet`), per-conversation speculative decoding (`LiteRtConversationOptions.EnableSpeculativeDecoding`) | ✅ (1.3.0) |
 | Model download and update (`LiteRtModelSync.CreatePlanAsync`/`UpdateAsync`, `LiteRtModelSyncSource.FromHttp`; v0.20.0 `c/model_sync.h`): plan and differential update of a `.litertlm` file over HTTP range requests, reusing the sections whose SHA-256 hashes match. **Experimental** (`LITERTLM003`). Wrapped: the options (pinned to the native defaults: threshold 0.80, no up-front delete, disk check on), the plan and its getters and summary, `update`, and the range writer. Left out: the cache manager (`cache_sync`, its result and `set_allow_offline_fallback`; declared and tested at the C level only), and the options as public settings. Measured on win-x64, and in part on an Android x86_64 emulator; the published Hugging Face files checked on November 25, 2026 had no section hashes, so every update of them is a full download; the Gemma 4 E2B file rebuilt on December 14, 2026 has them (see the watchlist). See [model-sync.md](model-sync.md) | ✅ (1.4.0, experimental) |
 | KV overflow guard (`LiteRtContextOverflowException`): sends clamp their reply to the remaining context and throw instead of overflowing the KV cache. Armed by an explicit `MaxNumTokens`; pure binding, no new native surface. Same-turn signals: `LiteRtConversation.IsContextFull` (true exactly when the next send would throw) and `LastReplyReachedContextLimit` (1.4.0) → `ChatFinishReason.Length` in the MEAI client, overriding `ToolCalls` on a full conversation. `Length` does not always mean the conversation is over: after a clamped reply with thinking, the runtime removes the thinking from the context and the thread can continue (v0.20.0, win-x64 CPU and GPU). Built after an unguarded overflow corrupted native memory and crashed the process on a later call (heap corruption + deferred `0xC0000005`/`0xC0000374` crash — found by a downstream consumer app, 2026-07-13, in a stateful tool loop). With v0.20.0 and the guard off, no crash was seen on win-x64 CPU or GPU: a reply stops at `MaxNumTokens` and the next send is rejected, but a prefill that does not fit leaves every later send of that conversation failing with `INTERNAL`. **Done 2026-07-15** | ✅ |
-| Raw sessions: `LiteRtSession` (`LiteRtEngine.CreateSession`, `LiteRtSessionOptions`, `LiteRtSessionState`): prefill and decode of text you write, no template; blocking, async, and streamed decode; cancel; a state machine that refuses the calls the runtime mishandles. Experimental, behind `[Experimental("LITERTLM001")]`: `SaveCheckpoint`, `RewindTo`, `Reset`, and `LiteRtSessionCheckpoint`; `RewindTo` and `Reset` also accept a session whose context filled or whose prefill failed (recovery measured after full contexts and prefills whose input did not fit). Text scoring is not wrapped (see the Raw Session API row below). See [sessions](sessions.md) | ✅ (1.4.0, not yet published) |
+| Raw sessions: `LiteRtSession` (`LiteRtEngine.CreateSession`, `LiteRtSessionOptions`, `LiteRtSessionState`): prefill and decode of text you write, no template; blocking, async, and streamed decode; cancel; a state machine that refuses the calls the runtime mishandles. Experimental, behind `[Experimental("LITERTLM001")]`: `SaveCheckpoint`, `RewindTo`, `Reset`, and `LiteRtSessionCheckpoint`; `RewindTo` and `Reset` also accept a session whose context filled or whose prefill failed (recovery measured after full contexts and prefills whose input did not fit). Text scoring is not wrapped (see the Raw Session API row below). See [sessions](sessions.md) | ✅ (1.4.0) |
 
 Known constraints (documented in the README):
 
@@ -73,7 +73,7 @@ library).
 
 ## C API coverage (audit 2026-10-06, headers v0.18.0)
 
-> **v0.20.1 (1.4.0, not yet published):** C API 1.0.0 (v0.19.0) and 1.1.0 (v0.20.0) changed most
+> **v0.20.1 (1.4.0):** C API 1.0.0 (v0.19.0) and 1.1.0 (v0.20.0) changed most
 > signatures to a status return with out pointers, including the chunk getters (`stream_chunk_get_text`,
 > `stream_chunk_is_final`, `stream_chunk_get_error`), and removed `litert_lm_get_last_error_code`. The
 > stream callback typedef, `(callback_data, const LiteRtLmStreamChunk*)`, is the same as in v0.18.0. `c/model_sync.h` is new; there are seven public headers in all, and the
@@ -121,7 +121,7 @@ metadata (19 of 21). Per header: `engine.h` 83/110, `conversation.h` 38/38, `emb
 - The raw Session API (14: `engine_create_session`, the `session_*` calls including the checkpoint/rewind
   trio, and `session_config_set_apply_prompt_template`), responses introspection (10), the raw-FD engine
   load (#3139 kills the process on Windows when the caller does not share the DLL's CRT) and the NPU
-  dispatch dir (NPU is unsupported on our side). 1.4.0 (LiteRT-LM v0.20.1, not yet published) declares 16
+  dispatch dir (NPU is unsupported on our side). 1.4.0 (LiteRT-LM v0.20.1) declares 16
   session and responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session API row below.
 - Embedding engine (11): the image and audio inputs (`set_vision_tokens_per_image` on the settings and
   the options, `set_audio_num_threads`) wait for multimodal embeddings; the three dispatch-lib-dir setters
@@ -167,7 +167,7 @@ parameters), which is why the managed assembly requires same-version natives fro
 
 The v0.14.0 audit below is kept for history (denominators are the 109-function header). The
 remaining 25 unbound functions are unchanged: the raw Session API (13), responses introspection
-(10), the raw-FD engine load, and the NPU dispatch dir. (1.4.0, not yet published, declares 16 session and
+(10), the raw-FD engine load, and the NPU dispatch dir. (1.4.0 declares 16 session and
 responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session API row below.)
 
 ### High value (user-facing features)
@@ -209,12 +209,12 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
 
 > Embeddings: v0.18.0 added `c/embedding_engine.h` and `c/model_info.h`; text embeddings and the
 > metadata reader are bound (`LiteRtEmbeddingEngine`, `LiteRtModelInfo`; counts in the coverage audit
-> above). They shipped in 1.3.0 on v0.18.0; 1.4.0 (not yet published) carries them on v0.20.1.
+> above). They shipped in 1.3.0 on v0.18.0; 1.4.0 carries them on v0.20.1.
 > Multimodal embeddings (image and audio inputs) are the open part.
 
 ## Actionable next steps (suggested order)
 
--6. **v0.20.x CYCLE → 1.4.0 (in preparation, not yet published).** 1.4.0 moves the native runtime to
+-6. **v0.20.x CYCLE → 1.4.0.** 1.4.0 moves the native runtime to
    LiteRT-LM v0.20.1 (C API 1.1.0; the work was done on v0.20.0 and the pin moved to the v0.20.1 patch release
    on 2026-12-16), adds raw sessions with experimental checkpoints and experimental model
    sync, and carries the engine-usage changes of pull request #15. Open: (a) android-arm64 on a device with
@@ -595,7 +595,7 @@ responses functions and wraps 9 of them in `LiteRtSession`; see the Raw Session 
    landed the new C-API surface**: LoRA adapters, CPU thread counts, per-send max-output-tokens,
    tool-call streaming and preface rendering, taking coverage to **84/109**. FD-based load
    (`engine_settings_create_from_raw_file_descriptor`, mainly Android `content://`) is the one
-   deferred item left. 1.4.0 (not yet published) declares 16 session and responses functions and wraps 9 of
+   deferred item left. 1.4.0 declares 16 session and responses functions and wraps 9 of
    them in `LiteRtSession` (see the Raw Session API row above); text scoring and the responses introspection
    stay unwrapped.
    ~~`android-x64` for emulators~~ (1.3.0); Desktop meta-package;
