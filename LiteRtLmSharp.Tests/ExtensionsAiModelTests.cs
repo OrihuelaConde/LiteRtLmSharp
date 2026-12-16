@@ -397,8 +397,9 @@ public sealed class ExtensionsAiModelTests
         Skip.If(string.IsNullOrEmpty(Model) || !File.Exists(Model)
                 || Environment.GetEnvironmentVariable("LITERTLM_TEST_VISION") != "1",
             "Set LITERTLM_TEST_VISION=1 and LITERTLM_TEST_MODEL to an audio-capable .litertlm (e.g. gemma-4-E2B-it) to run.");
-        // gemma-4's audio sub-model is CPU-constrained, so audio engine creation fails on a gpu backend.
-        Skip.If(Backend == "gpu", "Audio is CPU-constrained on gemma-4; the GPU leg is skipped (see the native audio test).");
+        // The gemma-4 files published until 2026-12-13 allow audio on CPU only, so engine creation with audio on
+        // a gpu backend fails with them. The rebuilt E2B file allows it; the native audio test covers that case.
+        Skip.If(Backend == "gpu", "Audio through the chat client runs in the CPU pass only (see the native audio test for the GPU backend).");
 
         using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
         {

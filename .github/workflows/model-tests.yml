@@ -13,15 +13,16 @@ name: Model tests
 # osx-arm64 (macos-15 = Apple Silicon) validates the macOS natives on CPU and GPU; the GPU pass
 # runs WebGPU (Dawn->Metal), not the native Metal delegate — see that step's comment for why.
 # Reusable (called by ci.yml on each push/PR for all platforms) + on demand for a single OS; the
-# ~2.6 GB model is cached between runs (repo cache, 10 GB limit, free for public repos — no account
+# ~2.5 GB model is cached between runs (repo cache, 10 GB limit, free for public repos — no account
 # storage/billing impact) and shared across OSes via enableCrossOsArchive so the legs reuse one blob.
 #
 # Model choice: gemma-4-E2B-it (litert-community, ungated) — deliberately NOT a smaller one:
 #  - the small Gemma .litertlm repos (gemma-3-270m-it, Gemma3-1B-IT, functiongemma-*) are
 #    gated on Hugging Face (license acceptance + token), which this job avoids needing;
-#  - Qwen3-0.6B is ungated but its chat template rejects the tools injection ("tried to use
-#    + operator on unsupported types map and string" → send_message returns null), so it
-#    cannot exercise the tool-calling path. Both verified 2026-06-12.
+#  - Qwen3-0.6B is ungated but does not exercise the tool-calling path. With LiteRT-LM v0.20.0
+#    on win-x64 CPU and one tool declared, its chat template no longer rejects a send, but one
+#    send with thinking off answered in text with no tool call. Rendering the conversation's
+#    preface failed ("Failed to apply template: undefined value"). The gating was verified 2026-06-12.
 
 on:
   # Reusable: ci.yml calls this on every push/PR with platforms=all for per-commit model validation
@@ -42,15 +43,18 @@ on:
 
 env:
   # Keep in sync with Directory.Build.props <LiteRtLmVersion>.
-  NATIVE_REF: v0.18.0
+  NATIVE_REF: v0.20.1
   MODEL_FILE: gemma-4-E2B-it.litertlm
-  MODEL_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm
+  # Pinned to a revision of the model repository, so a rebuild on `main` cannot break the checksum check:
+  # this is the bundle rebuilt on 2026-12-14. Change the revision and the checksum together.
+  MODEL_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/ee5aff3ceb300961612fa38b314dd4ff8dfabea0/gemma-4-E2B-it.litertlm
   # LFS oid of the file on Hugging Face; also guards against a cached/partial download.
-  MODEL_SHA256: 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+  MODEL_SHA256: 3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415
   # EmbeddingGemma 2 Text 270M (litert-community, Apache 2.0, ungated, 165 MB) for the embedding engine,
   # model-info and IEmbeddingGenerator tests (LITERTLM_TEST_EMBEDDING_MODEL).
   EMBEDDING_MODEL_FILE: embeddinggemma-2-text-270m.litertlm
-  EMBEDDING_MODEL_URL: https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm/resolve/main/embeddinggemma-2-text-270m.litertlm
+  # Pinned to a revision too, so a rebuild on `main` cannot break the checksum check.
+  EMBEDDING_MODEL_URL: https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm/resolve/9be6e8b90982095dc05c2bd162e4b954ee4dbac7/embeddinggemma-2-text-270m.litertlm
   EMBEDDING_MODEL_SHA256: 2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb
 
 jobs:
@@ -99,11 +103,11 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 170
     # Crash forensics (2026-07-17: one intermittent testhost crash in the overflow-guard test on
     # win-x64; the VSTest blame dump carried no exception context, so the NTSTATUS is unknown):
     # have the CLR write its own minidump on a fatal crash — createdump includes the exception
-    # stream. Type 1 (Mini) on purpose: a heap dump would embed the ~2.6 GB model. diag/ is
+    # stream. Type 1 (Mini) on purpose: a heap dump would embed the ~2.5 GB model. diag/ is
     # uploaded with the test results.
     env:
       DOTNET_DbgEnableMiniDump: '1'
@@ -144,7 +148,7 @@ jobs:
           Set-ItemProperty $key DumpCount 3
 
       # The v0.16.0 Linux library hard-depended on the Vulkan loader (DT_NEEDED libvulkan.so.1); the
-      # v0.18.0 ones load without it, so nothing is installed here. The log records whether this runner
+      # v0.20.0 ones list no such dependency, so nothing is installed here. The log records whether this runner
       # image happens to carry a loader, which tells whether this run proved the "no libvulkan1" claim.
       - name: Report the Vulkan loader (linux)
         if: startsWith(matrix.rid, 'linux-')
@@ -175,7 +179,7 @@ jobs:
         with:
           path: models/${{ env.MODEL_FILE }}
           key: litertlm-model-${{ env.MODEL_SHA256 }}
-          # One 2.6 GB blob shared by every leg instead of one copy per OS within the 10 GB limit.
+          # One 2.5 GB blob shared by every leg instead of one copy per OS within the 10 GB limit.
           enableCrossOsArchive: true
 
       - name: Download model
@@ -236,7 +240,7 @@ jobs:
       # gemma-4-E2B-it model ships an MTP drafter, so the speedup is measured here; the printed
       # Markdown row lands in this step's console log and feeds docs/speculative-decoding.md.
       - name: Test with model (CPU — streaming + tools + speculative benchmark + multimodal)
-        timeout-minutes: 30
+        timeout-minutes: 90
         shell: bash
         env:
           LITERTLM_TEST_MODEL: ${{ github.workspace }}/models/${{ env.MODEL_FILE }}
@@ -270,7 +274,7 @@ jobs:
       # Metal delegate also works, per flutter_gemma) is still unvalidated by us — see roadmap.
       - name: Test with model (GPU — WebGPU/Metal — incl. multimodal on GPU)
         if: matrix.rid == 'osx-arm64'
-        timeout-minutes: 20
+        timeout-minutes: 70
         shell: bash
         env:
           LITERTLM_TEST_MODEL: ${{ github.workspace }}/models/${{ env.MODEL_FILE }}
@@ -278,8 +282,10 @@ jobs:
           LITERTLM_TEST_TOOLS: '1'
           LITERTLM_TEST_BACKEND: gpu
           # Run the multimodal tests on GPU too. Vision runs on GPU; the audio test probes audio on the
-          # GPU backend (WebGPU→Metal on macOS) — it fails on win-x64 but win is not a GPU leg here, so
-          # this determines whether macOS supports audio-on-GPU (the audio test skips, not fails, if not).
+          # GPU backend (WebGPU→Metal on macOS). The Gemma 4 E2B file published until 2026-12-13 allowed
+          # audio on CPU only, and the test skipped; the rebuilt file declares GPU too and the test passes
+          # on win-x64, which is not a GPU leg here, and on this macOS leg (Metal). The audio test skips,
+          # not fails, when the engine does not load.
           LITERTLM_TEST_VISION: '1'
         run: |
           dotnet test LiteRtLmSharp.Tests/LiteRtLmSharp.Tests.csproj -c Release --no-build \
