@@ -86,20 +86,23 @@ public sealed class LiteRtEmbeddingEngine : IDisposable
         // On Windows, a model or cache path with characters outside ASCII reaches the runtime under an ASCII
         // spelling (see NarrowPath.PlanEnginePaths), which the native engine uses until it is deleted.
         NarrowPath.EnginePaths paths = NarrowPath.PlanEnginePaths(options.ModelPath, options.Cache.NativeValue);
-        nint enginePtr;
+        EmbeddingEngineHandle? handle = null;
         try
         {
-            enginePtr = CreateNativeEngine(options, paths);
+            nint enginePtr = CreateNativeEngine(options, paths);
+            // The model file counts as held until the native engine is deleted (see LoadedModelPaths).
+            handle = new EmbeddingEngineHandle(enginePtr, LoadedModelPaths.Default.Add(options.ModelPath), paths.Aliases);
+            return new LiteRtEmbeddingEngine(handle, info?.EmbeddingDimension);
         }
         catch
         {
-            NarrowPath.RemoveAliases(paths.Aliases);
+            // Once the handle exists it owns the device names: disposing it deletes the native engine first.
+            if (handle is not null)
+                handle.Dispose();
+            else
+                NarrowPath.RemoveAliases(paths.Aliases);
             throw;
         }
-        // The model file counts as held until the native engine is deleted (see LoadedModelPaths).
-        return new LiteRtEmbeddingEngine(
-            new EmbeddingEngineHandle(enginePtr, LoadedModelPaths.Default.Add(options.ModelPath), paths.Aliases),
-            info?.EmbeddingDimension);
     }
 
     private static unsafe nint CreateNativeEngine(LiteRtEmbeddingEngineOptions options, NarrowPath.EnginePaths paths)

@@ -455,7 +455,8 @@ public sealed class LiteRtConversation : IDisposable
     /// </summary>
     /// <remarks>
     /// <para>Unlike <see cref="IsContextFull"/>, it does not mean that the next send fails. After a reply with
-    /// thinking, the runtime removes the thinking from the KV cache, so the context has room again: this property
+    /// thinking, the runtime removes the thinking from the KV cache (unless
+    /// <see cref="LiteRtConversationOptions.KeepThinkingInContext"/> is set), so the context has room again: this property
     /// is <c>true</c> and <see cref="IsContextFull"/> is <c>false</c>.</para>
     /// <para>Each send that reaches the runtime resets it. A send that the binding rejects before calling the
     /// runtime, such as one that throws

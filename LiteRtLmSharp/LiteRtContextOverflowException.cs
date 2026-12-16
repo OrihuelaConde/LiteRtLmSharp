@@ -10,7 +10,7 @@ namespace LiteRtLmSharp;
 /// <item>It stops a reply at the limit (CPU and GPU).</item>
 /// <item>When the context then stays full, it rejects the next send with <c>RESOURCE_EXHAUSTED</c> (CPU and
 /// GPU). A reply with thinking leaves room, because the runtime removes the thinking from the KV cache
-/// (CPU).</item>
+/// (CPU), unless <see cref="LiteRtConversationOptions.KeepThinkingInContext"/> is set.</item>
 /// <item>A send whose prefill does not fit, or lands in the last free entries, is rejected
 /// (<c>RESOURCE_EXHAUSTED</c> or <c>FAILED_PRECONDITION</c>), and every later send on that conversation fails
 /// (CPU and GPU).</item>

@@ -283,7 +283,8 @@ internal static class LiteRtChatMapping
     /// <see cref="ChatOptions.MaxOutputTokens"/> continues to map per-send (see below), overriding it.</item>
     /// <item><b>LoraPath</b> / <b>AudioLoraPath</b> / <b>StreamToolCalls</b> / <b>VisualTokenBudget</b> /
     /// <b>FilterThinkingFromKvCache</b> / <b>KeepThinkingInContext</b> / <b>ExtraContext</b> / <b>ThinkingTokenBudget</b> /
-    /// <b>PromptTemplate</b>: template only — MEAI has no per-request surface for them.</item>
+    /// <b>PromptTemplate</b> / <b>EnableSpeculativeDecoding</b> / <b>SpeculativeDecoding</b>: template only — MEAI has
+    /// no per-request surface for them.</item>
     /// <item><b>ConstraintProvider</b>: armed automatically (LlGuidance) when the request carries a
     /// JSON-schema <see cref="ChatOptions.ResponseFormat"/> (see <see cref="ToConstraint"/>), else taken from
     /// the template — the template form matters in stateful mode, where the provider must exist from the
@@ -605,7 +606,7 @@ internal static class LiteRtChatMapping
     /// Builds the token <see cref="UsageDetails"/> for a completed turn. <paramref name="totalTokens"/> (the
     /// conversation's KV-cache size after the reply, from <see cref="LiteRtConversation.TokenCount"/>) is always
     /// set, at no cost. After a reply with thinking it leaves the thinking out, because the runtime removes it
-    /// from the KV cache, so it can be lower than the input count plus the output count, which includes the
+    /// from the KV cache (unless <see cref="LiteRtConversationOptions.KeepThinkingInContext"/> is set), so it can be lower than the input count plus the output count, which includes the
     /// thinking. The input/output split (<see cref="UsageDetails.InputTokenCount"/> /
     /// <see cref="UsageDetails.OutputTokenCount"/>) is taken from <paramref name="benchmark"/> when present — which
     /// requires the engine to have been loaded with <see cref="LiteRtEngineOptions.EnableBenchmark"/> = <c>true</c>;

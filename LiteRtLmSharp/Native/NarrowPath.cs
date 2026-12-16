@@ -105,19 +105,28 @@ internal static partial class NarrowPath
     private static EnginePaths PlanEnginePathsOnWindows(string modelPath, string? cacheValue)
     {
         var aliases = new List<(string Device, string Target)>();
-        EnginePaths plan = PlanEnginePaths(
-            modelPath, cacheValue,
-            directory => ShortPath(directory),
-            (target, suffix) =>
-            {
-                string device = DeviceName(target, suffix);
-                string extended = ExtendedPath(target);
-                if (!DefineDosDeviceW(DDD_NO_BROADCAST_SYSTEM, device, extended))
-                    return null;
-                aliases.Add((device, extended));
-                return @"\\?\" + device;
-            });
-        return plan with { Aliases = [.. aliases] };
+        try
+        {
+            EnginePaths plan = PlanEnginePaths(
+                modelPath, cacheValue,
+                directory => ShortPath(directory),
+                (target, suffix) =>
+                {
+                    string device = DeviceName(target, suffix);
+                    string extended = ExtendedPath(target);
+                    if (!DefineDosDeviceW(DDD_NO_BROADCAST_SYSTEM, device, extended))
+                        return null;
+                    aliases.Add((device, extended));
+                    return @"\\?\" + device;
+                });
+            return plan with { Aliases = [.. aliases] };
+        }
+        catch
+        {
+            // A path that cannot be normalized throws after an earlier name was defined: remove what exists.
+            RemoveAliases([.. aliases]);
+            throw;
+        }
     }
 
     /// <summary>The planning rules of <see cref="PlanEnginePaths(string, string?)"/> for a process whose ANSI code
@@ -129,35 +138,53 @@ internal static partial class NarrowPath
     {
         string model = modelPath;
         string? cache = cacheValue;
+        // One spelling per folder: a cache folder that is also the model's folder is not given a second name.
+        var folders = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         if (!IsAscii(modelPath))
         {
             string full = Path.GetFullPath(modelPath);
             string file = Path.GetFileName(full);
-            if (Path.GetDirectoryName(full) is { } directory && AsciiDirectory(directory) is { } asciiDirectory)
+            if (Path.GetDirectoryName(full) is { } directory)
             {
                 if (IsAscii(file))
                 {
-                    model = Path.Combine(asciiDirectory, file);
+                    if (AsciiDirectory(directory) is { } asciiDirectory)
+                        model = Path.Combine(asciiDirectory, file);
                 }
                 else
                 {
+                    // The folder's spelling is needed only to hold the default cache. A cache the caller chose
+                    // (a token or a folder) stays, and the folder then gets no name of its own.
+                    string? cacheFolder = cacheValue is null ? AsciiDirectory(directory) : null;
                     string extension = Path.GetExtension(file);
-                    if (alias(full, IsAscii(extension) ? extension : "") is { } fileAlias)
+                    if ((cacheValue is not null || cacheFolder is not null)
+                        && alias(full, IsAscii(extension) ? extension : "") is { } fileAlias)
                     {
                         model = fileAlias;
-                        cache ??= asciiDirectory;
+                        cache = cacheValue ?? cacheFolder;
                     }
                 }
             }
         }
         if (cacheValue is { Length: > 0 } && cacheValue[0] != ':' && !IsAscii(cacheValue))
-            cache = AsciiDirectory(Path.GetFullPath(cacheValue)) ?? cacheValue;
+        {
+            // Without its trailing separator, as GetDirectoryName gives the model's folder: the same folder then
+            // has the same name, and the device's target does not end in a separator.
+            cache = AsciiDirectory(Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheValue))) ?? cacheValue;
+        }
         return new EnginePaths(model, cache, []);
 
-        string? AsciiDirectory(string directory) =>
-            IsAscii(directory) ? directory
-            : shortPath(directory) is { } shortened && IsAscii(shortened) ? shortened
-            : alias(directory, "");
+        string? AsciiDirectory(string directory)
+        {
+            if (IsAscii(directory))
+                return directory;
+            if (!folders.TryGetValue(directory, out string? spelling))
+            {
+                spelling = shortPath(directory) is { } shortened && IsAscii(shortened) ? shortened : alias(directory, "");
+                folders[directory] = spelling;
+            }
+            return spelling;
+        }
     }
 
     /// <summary>The device name for a target: the same for the same path on every run and in every process, so

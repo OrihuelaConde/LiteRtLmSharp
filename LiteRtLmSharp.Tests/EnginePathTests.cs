@@ -61,9 +61,14 @@ public class EnginePathPlanTests
         Assert.Equal(@"C:\models", plan.CacheDir);
         Assert.Equal([@"C:\models\josé.litertlm|.litertlm"], fakes.Aliased);
 
-        // A cache choice of the caller stays: a token or a folder.
+        // A cache choice of the caller stays: a token or a folder. The model's folder then needs no name of its
+        // own, also when it is outside ASCII.
         Assert.Equal(":nocache", Plan(@"C:\models\josé.litertlm", ":nocache", new Fakes()).CacheDir);
         Assert.Equal(@"C:\cache", Plan(@"C:\models\josé.litertlm", @"C:\cache", new Fakes()).CacheDir);
+        var chosenCache = new Fakes();
+        plan = Plan(@"C:\Users\José\josé.litertlm", ":nocache", chosenCache);
+        Assert.Equal(@"\\?\Alias1.litertlm", plan.ModelPath);
+        Assert.Equal([@"C:\Users\José\josé.litertlm|.litertlm"], chosenCache.Aliased);
 
         // Folder and file name: one alias each, and the cache goes to the folder's alias.
         var both = new Fakes();
@@ -81,6 +86,13 @@ public class EnginePathPlanTests
         Assert.Equal(@"C:\models\m.litertlm", plan.ModelPath);
         Assert.Equal(@"\\?\Alias1", plan.CacheDir);
         Assert.Equal(":memory", Plan(@"C:\models\m.litertlm", ":memory", new Fakes()).CacheDir);
+
+        // A trailing separator names the same folder, and the model's folder gets one name, not two.
+        var shared = new Fakes();
+        plan = Plan(@"C:\Users\José\m.litertlm", @"C:\Users\José\", shared);
+        Assert.Equal(@"\\?\Alias1\m.litertlm", plan.ModelPath);
+        Assert.Equal(@"\\?\Alias1", plan.CacheDir);
+        Assert.Equal([@"C:\Users\José|"], shared.Aliased);
     }
 
     [SkippableFact]
@@ -91,6 +103,36 @@ public class EnginePathPlanTests
         Assert.Equal(@"C:\Users\José\josé.litertlm", plan.ModelPath);
         Assert.Equal(@"C:\Users\José\cache", plan.CacheDir);
     }
+
+    /// <summary>A load that fails leaves no device name behind: the folder's name exists only while a native
+    /// engine could use it. The file is not a model, so the runtime refuses it after the name was defined.
+    /// Windows without the UTF-8 code page only: elsewhere no name is defined.</summary>
+    [SkippableFact]
+    public void FailedLoad_RemovesTheDeviceNames()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows() && NarrowPath.ActiveCodePage != 65001, "Device names are a Windows path rule.");
+        LiteRtEngine.SetMinLogLevel(3);
+        string dir = Path.Combine(Path.GetTempPath(), $"modelos-José-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string notAModel = Path.Combine(dir, "model.litertlm");
+            File.WriteAllText(notAModel, "not a model");
+            Assert.ThrowsAny<Exception>(() => LiteRtEngine.Load(new LiteRtEngineOptions
+            {
+                ModelPath = notAModel, AllowMultipleEngines = true,
+            }));
+            var buffer = new char[1024];
+            Assert.Equal(0u, QueryDosDeviceW(NarrowPath.DeviceName(dir, ""), buffer, (uint)buffer.Length));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern uint QueryDosDeviceW(string deviceName, [System.Runtime.InteropServices.Out] char[] buffer, uint size);
 
     [Fact]
     public void DeviceName_IsTheSameForTheSamePath_WhateverItsCase()

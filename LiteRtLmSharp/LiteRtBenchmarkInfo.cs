@@ -33,7 +33,9 @@ public sealed record LiteRtBenchmarkInfo
 
     /// <summary>Prefill token count of the most recent prefill turn (0 if none).</summary>
     /// <remarks>After a reply with thinking, the most recent prefill turn is the KV-cache refill that the runtime
-    /// runs once the reply ends, not the message: <see cref="LastSendPrefillTokenCount"/> is the message's.</remarks>
+    /// runs once the reply ends, not the message: <see cref="LastSendPrefillTokenCount"/> is the message's. That is
+    /// with the runtime's default, which removes the reasoning from the context; a conversation that keeps it
+    /// (<see cref="LiteRtConversationOptions.KeepThinkingInContext"/>) was not measured.</remarks>
     public int LastPrefillTokenCount { get; init; }
 
     /// <summary>Prefill token count of the most recent send's message: the first prefill turn that send recorded

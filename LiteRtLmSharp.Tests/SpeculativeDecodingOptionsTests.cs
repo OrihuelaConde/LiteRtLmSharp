@@ -7,6 +7,9 @@ namespace LiteRtLmSharp.Tests;
 /// it. No model is needed: the config object is created and freed without an engine.</summary>
 public class SpeculativeDecodingOptionsTests
 {
+    // Registers the native library resolver, as every test class that calls LiteRtLmNative directly does.
+    static SpeculativeDecodingOptionsTests() => LiteRtEngine.SetMinLogLevel(3);
+
     [Theory]
     [InlineData(-0.01f)]
     [InlineData(1.01f)]
@@ -52,13 +55,12 @@ public class SpeculativeDecodingOptionsTests
     [Fact]
     public unsafe void NativeConfig_SettersValidateTheirArguments()
     {
-        nint config;
-        Assert.Equal(LiteRtStatusCode.Ok, LiteRtLmNative.litert_lm_speculative_decoding_config_create(&config));
-        Assert.NotEqual(nint.Zero, config);
-        nint session;
-        Assert.Equal(LiteRtStatusCode.Ok, LiteRtLmNative.litert_lm_session_config_create(&session));
+        nint config = 0, session = 0;
         try
         {
+            Assert.Equal(LiteRtStatusCode.Ok, LiteRtLmNative.litert_lm_speculative_decoding_config_create(&config));
+            Assert.NotEqual(nint.Zero, config);
+            Assert.Equal(LiteRtStatusCode.Ok, LiteRtLmNative.litert_lm_session_config_create(&session));
             Assert.Equal(LiteRtStatusCode.Ok, LiteRtLmNative.litert_lm_speculative_decoding_config_set_mode(config, (int)LiteRtSpeculativeDecodingMode.Adaptive));
             Assert.Equal(LiteRtStatusCode.InvalidArgument, LiteRtLmNative.litert_lm_speculative_decoding_config_set_mode(config, 7));
             Assert.Equal(LiteRtStatusCode.Ok, LiteRtLmNative.litert_lm_speculative_decoding_config_set_lenience(config, 0.5f));
@@ -70,8 +72,11 @@ public class SpeculativeDecodingOptionsTests
         }
         finally
         {
-            LiteRtLmNative.litert_lm_session_config_delete(session);
-            LiteRtLmNative.litert_lm_speculative_decoding_config_delete(config);
+            if (session != 0)
+                LiteRtLmNative.litert_lm_session_config_delete(session);
+            if (config != 0)
+                LiteRtLmNative.litert_lm_speculative_decoding_config_delete(config);
+            NativeError.Clear();   // the rejected calls above left a message on this thread
         }
     }
 }

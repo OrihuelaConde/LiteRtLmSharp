@@ -94,10 +94,11 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// <see cref="LiteRtSpeculativeDecodingOptions"/> reaches the runtime: with the argmax sampler, a conversation
-    /// whose lenience is 1 (every drafted token is accepted) gives another reply than one whose lenience is 0, and
-    /// an Adaptive conversation answers. A legacy flag that contradicts the mode is rejected, on the engine and
-    /// on a conversation. The speeds are informational.
+    /// <see cref="LiteRtSpeculativeDecodingOptions"/> reaches the runtime, from the engine and from a conversation,
+    /// field by field: on an engine whose lenience is 1 (every drafted token is accepted), a conversation that
+    /// only turns speculation on inherits that lenience and, with the argmax sampler, gives another reply than
+    /// one that sets its own lenience to 0; an Adaptive conversation answers. A legacy flag that contradicts the
+    /// mode is rejected, on the engine and on a conversation. The speeds are informational.
     /// </summary>
     [SkippableFact]
     public void SpeculativeDecodingOptions_ModeAndLenience_ReachTheRuntime()
@@ -115,6 +116,7 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
         {
             ModelPath = Model!, Backend = Backend, MaxNumTokens = 2048, EnableBenchmark = true,
+            SpeculativeDecoding = new() { Lenience = 1f },   // no mode: the engine stays off until a conversation asks
         });
         string Ask(LiteRtSpeculativeDecodingOptions options, string label)
         {
@@ -130,7 +132,7 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         }
 
         string exact = Ask(new() { Mode = LiteRtSpeculativeDecodingMode.On, Lenience = 0f }, "On, lenience 0");
-        string lenient = Ask(new() { Mode = LiteRtSpeculativeDecodingMode.On, Lenience = 1f }, "On, lenience 1");
+        string lenient = Ask(new() { Mode = LiteRtSpeculativeDecodingMode.On }, "On, the engine's lenience of 1");
         Ask(new() { Mode = LiteRtSpeculativeDecodingMode.Adaptive }, "Adaptive");
         Assert.NotEqual(exact, lenient);
 

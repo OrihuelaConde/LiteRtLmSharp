@@ -521,7 +521,8 @@ using IChatClient client = new LiteRtChatClient(engine, statefulConversations: n
   ([LiteRT-LM #4394](https://github.com/google-ai-edge/LiteRT-LM/issues/4394)).
 - **Tool calls in a stream.** In the stateful mode, a stream delivers a reply's tool calls together when the reply
   ends, after any text in it. That is why stopping at them keeps the turn.
-- **Reasoning.** The runtime removes a reply's reasoning from the KV cache right after the reply, so a checkpoint
+- **Reasoning.** By default, the runtime removes a reply's reasoning from the KV cache right after the reply (a
+  template with `KeepThinkingInContext` keeps it, and a checkpoint then holds it), so a checkpoint
   holds no earlier reasoning: a clone taken after a reply with reasoning had the token count without it. This was
   measured on the CPU backend (LiteRT-LM v0.20.0, win-x64, gemma-4 E2B). A rollback of this client after such a
   reply, the GPU backend, and replies that a checkpoint generates later weren't measured. In LiteRT-LM v0.20.0
@@ -587,7 +588,7 @@ context limit, carries `ChatFinishReason.Length` in the same turn, on the blocki
 of a clamped stream, which otherwise stops without a signal. It takes priority over `ToolCalls` even when the
 response carries tool calls, because you shouldn't continue a reply that was cut at the limit as it is.
 
-`Length` doesn't always mean that the next send throws. After a reply with reasoning, the runtime removes the
+`Length` doesn't always mean that the next send throws. After a reply with reasoning, the runtime by default removes the
 reasoning from the KV cache, so the context can have room again and the thread can continue;
 `Usage.TotalTokenCount` shows how much the conversation holds. For example, with LiteRT-LM v0.20.0 on
 win-x64 (gemma-4 E2B, `MaxNumTokens` 1,024), a reply cut at 966 tokens finished with `Length` and left the
@@ -635,7 +636,7 @@ or a local file.
 ## Token usage
 
 Every response carries `ChatResponse.Usage`. `TotalTokenCount` — what the conversation's KV cache holds after the
-reply, which leaves a reply's reasoning out — is **always set, at no cost**:
+reply, which by default leaves a reply's reasoning out — is **always set, at no cost**:
 
 ```csharp
 ChatResponse response = await client.GetResponseAsync("Hello", options);
@@ -651,7 +652,7 @@ bookkeeping). Without it those stay `null`, and a note is left under `response.A
 a reply with reasoning, the runtime records the refill of the KV cache as a later prefill turn; `InputTokenCount`
 leaves that refill out. This holds on CPU and GPU with LiteRT-LM v0.20.0 (win-x64, gemma-4 E2B).
 
-`TotalTokenCount` is what the KV cache holds after the reply, and the runtime removes a reply's reasoning from the
+`TotalTokenCount` is what the KV cache holds after the reply, and the runtime by default removes a reply's reasoning from the
 KV cache, while `OutputTokenCount` counts every decoded token, reasoning included. So after a reply with reasoning,
 `TotalTokenCount` can be lower than `InputTokenCount` plus `OutputTokenCount`. For example, after a 966-token reply
 that held 668 thinking tokens, the conversation held 339 tokens (LiteRT-LM v0.20.0, win-x64, CPU, gemma-4 E2B).

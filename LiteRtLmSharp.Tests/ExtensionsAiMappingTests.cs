@@ -735,6 +735,19 @@ public class ExtensionsAiMappingTests
         Assert.True(conv!.KeepThinkingInContext);
     }
 
+    /// <summary>The same for a template that sets nothing but
+    /// <see cref="LiteRtConversationOptions.SpeculativeDecoding"/>.</summary>
+    [Fact]
+    public void Template_OnlySpeculativeDecoding_IsNotDropped()
+    {
+        var speculative = new LiteRtSpeculativeDecodingOptions { Mode = LiteRtSpeculativeDecodingMode.Adaptive };
+        LiteRtConversationOptions? conv = LiteRtChatMapping.ToConversationOptions(
+            [], options: null, new LiteRtConversationOptions { SpeculativeDecoding = speculative });
+
+        Assert.NotNull(conv);
+        Assert.Equal(speculative, conv!.SpeculativeDecoding);
+    }
+
     [Fact]
     public void Template_TemplateOnlyFields_AllFlowThrough()
     {

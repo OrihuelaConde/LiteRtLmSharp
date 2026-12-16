@@ -87,7 +87,8 @@ later release. The C# compiler reports each use as an error until you suppress t
   so `LastPrefillTokenCount` and `LastPrefillTokensPerSecond` then describe that refill, not the message.
   `UsageDetails.InputTokenCount` in `LiteRtLmSharp.Extensions.AI` reads the new value.
 - **`LiteRtConversationOptions.KeepThinkingInContext`** keeps a reply's reasoning in the context, so later turns
-  are generated with it in view. Without it the runtime removes the reasoning when the reply ends, as before.
+  are generated with it in view; whether a later reply uses it is up to the model and wasn't measured. Without
+  the option the runtime removes the reasoning when the reply ends, as before.
   The reasoning then counts against the context: after a 316-token reply with reasoning to a 33-token message,
   the token count was 349 with the option and 57 without it (gemma-4 E2B, win-x64, CPU and GPU). It can't be
   combined with `FilterThinkingFromKvCache`. A `LiteRtChatClient` takes it from its conversation template.
@@ -95,8 +96,8 @@ later release. The C# compiler reports each use as an error until you suppress t
   `LiteRtConversationOptions.SpeculativeDecoding` take a `LiteRtSpeculativeDecodingOptions`: `Mode` (`Off`, `On`
   or `Adaptive`, which speculates only while the runtime measures it to be faster) and `Lenience`, from 0 to 1,
   which accepts drafted tokens that fail the exact test and so trades quality for speed. With gemma-4 E2B on
-  win-x64, lenience 1 decoded at 47 to 50 tokens per second on the CPU and 250 to 256 on an RTX 3080, against 27
-  to 28 and 139 to 140 without speculative decoding, and changed the reply. `EnableSpeculativeDecoding` keeps
+  win-x64, lenience 1 decoded at 47 to 50 tokens per second on the CPU and 250 to 257 on an RTX 3080, against 27
+  to 28 and 137 to 140 without speculative decoding, and changed the reply. `EnableSpeculativeDecoding` keeps
   working and means `On`. See
   [Modes and lenience](https://orihuelaconde.github.io/LiteRtLmSharp/speculative-decoding.html#modes-and-lenience).
 
@@ -289,12 +290,13 @@ later release. The C# compiler reports each use as an error until you suppress t
 - **`LiteRtModelInfo.DefaultSampler` with values that aren't finite.** It is `null` when the model file declares
   a sampler with an infinite top-p or temperature, as it already was for NaN.
 - **Models and cache folders in paths with non-ASCII characters on Windows.** In 1.3.0, with a model in a folder
-  such as `C:\Users\José`, a chat or embedding engine failed to load on the GPU, loaded on the CPU without a
-  usable compiled cache, and failed with a cache folder in such a path (ANSI code page 1252); the docs didn't
-  mention it. `LiteRtEngine.Load` and `LiteRtEmbeddingEngine.Load` now give the runtime an ASCII spelling of
-  those paths: a folder's 8.3 short path, or a DOS device name that exists while the engine is alive. Measured
-  on win-x64 with Qwen3-0.6B and EmbeddingGemma 2, CPU and GPU: the engines load, write their cache and reuse
-  it. See
+  such as `C:\Users\José`, a chat engine failed to load on the GPU, loaded on the CPU without a usable
+  compiled cache, and failed with a cache folder in such a path (ANSI code page 1252); the docs didn't mention
+  it. `LiteRtEngine.Load` and `LiteRtEmbeddingEngine.Load` now give the runtime an ASCII spelling of those
+  paths: a folder's 8.3 short path, or a DOS device name that exists while the engine is alive. Measured on
+  win-x64 with LiteRT-LM v0.20.1, CPU and GPU: a chat engine (Qwen3-0.6B) loads, writes its cache and reuses it
+  with such a model folder, model file name or cache folder, and an embedding engine (EmbeddingGemma 2), which
+  had the same failure with v0.20.1, does with such a model folder. See
   [Model and cache paths on Windows](https://orihuelaconde.github.io/LiteRtLmSharp/engine-tuning.html#model-and-cache-paths-on-windows).
 - **The license notices include Dawn.** `THIRD-PARTY-NOTICES.md` reproduces the license of Dawn, which includes
   Tint, and names SPIRV-Tools, for the win-x64, linux-x64, linux-arm64 and osx-arm64 packages.

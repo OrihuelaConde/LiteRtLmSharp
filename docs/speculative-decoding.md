@@ -101,16 +101,16 @@ set both when they agree on whether speculation is on, and then `Mode` applies; 
 `true` with `Off`, throws `ArgumentException`.
 
 The following was measured with LiteRT-LM v0.20.1 and the gemma-4-E2B-it file rebuilt in December 2026, on
-win-x64, with one prompt and replies of 64 to 98 tokens. The speeds are decode tokens per second of sends
-after the first one on an engine:
+win-x64, with one prompt and replies of 64 to 98 tokens. The speeds are decode tokens per second, without an
+engine's first send and without the send that loads the drafter, which are slower:
 
 | Setting | CPU | GPU (RTX 3080) | Reply |
 |---|---|---|---|
-| No speculative decoding | 27 to 28 | 139 to 140 | The reference |
-| `On` | 21 | 117 to 120 | CPU: the same with argmax. GPU: another reply (see [Measured results](#measured-results)) |
-| `Adaptive` | 23 to 24 | 132 | Another sampled reply than `On` with the same seed |
+| No speculative decoding | 27 to 28 | 137 to 140 | The reference |
+| `On` | 20 to 22 | 118 to 123 | CPU: the same with argmax. GPU: another reply (see [Measured results](#measured-results)) |
+| `Adaptive` | 23 to 25 | 123 to 134 | CPU: the same with argmax, and another sampled reply than `On` with the same seed. GPU: another reply than plain decoding and than `On`, with argmax too |
 | `On`, lenience 0.5 | 30 to 32 | 154 to 165 | Another reply, with argmax too |
-| `On`, lenience 1 | 47 to 50 | 250 to 256 | Another reply, with argmax too |
+| `On`, lenience 1 | 47 to 50 | 250 to 257 | Another reply, with argmax too |
 
 So on this hardware only a lenience above 0 made speculative decoding faster than plain decoding, at the
 price of a different reply; how much worse the reply is wasn't measured. Each setting gave the same reply

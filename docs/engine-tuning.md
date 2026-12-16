@@ -253,7 +253,9 @@ What to know about the device names:
 - An error message that the runtime writes can show the device name in place of the path.
 
 Not covered: a LoRA file (`LoraPath`, `AudioLoraPath`) with non-ASCII characters in its path, and a relative
-model path with ASCII characters inside a current directory with non-ASCII characters; neither was measured.
+model path or cache folder with ASCII characters inside a current directory with non-ASCII characters; none
+of them was measured. In a folder that Windows treats as case-sensitive, two model files whose names differ
+only in case get the same device name.
 [Model sync](model-sync.md) has its own rules for paths.
 
 ## Benchmarking

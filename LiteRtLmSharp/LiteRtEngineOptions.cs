@@ -271,7 +271,8 @@ public sealed record LiteRtEngineOptions
     /// <see cref="LiteRtModelInfo.SupportsSpeculativeDecoding"/> tells before loading). On a model without
     /// one, engine creation fails with <see cref="LiteRtException"/> (Ministral 3 reports NOT_FOUND
     /// "tf_lite_mtp_drafter not found in the model"). The setting is fixed at engine creation;
-    /// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/> overrides it per conversation.
+    /// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/> overrides it per conversation. For the
+    /// adaptive mode and the lenience factor, see <see cref="SpeculativeDecoding"/>.
     /// Pair with <see cref="EnableBenchmark"/> to measure the effect (see
     /// <see cref="LiteRtConversation.GetBenchmarkInfo"/>).
     /// <para>
@@ -309,10 +310,11 @@ public sealed record LiteRtEngineOptions
     /// <see cref="LiteRtSpeculativeDecodingMode.Adaptive"/> need a model with a drafter, like the flag.
     /// <see cref="LiteRtConversationOptions.SpeculativeDecoding"/> overrides each field per conversation.</para>
     /// <para>Measured on LiteRT-LM v0.20.1 with gemma-4 E2B on win-x64, one prompt, replies of 64 to 98 tokens:
-    /// on the CPU, plain decoding ran at 27 to 28 tokens per second, On at 21, Adaptive at 23 to 24, On with
-    /// lenience 0.5 at 30 to 32 and On with lenience 1 at 47 to 50; on the GPU (RTX 3080), plain at 139 to 140,
-    /// On at 117 to 120, Adaptive at 132, lenience 0.5 at 154 to 165 and lenience 1 at 250 to 256. A lenience
-    /// above 0 changed the reply in every case, with the argmax sampler too. See
+    /// on the CPU, plain decoding ran at 27 to 28 tokens per second, On at 20 to 22, Adaptive at 23 to 25, On with
+    /// lenience 0.5 at 30 to 32 and On with lenience 1 at 47 to 50; on the GPU (RTX 3080), plain at 137 to 140,
+    /// On at 118 to 123, Adaptive at 123 to 134, lenience 0.5 at 154 to 165 and lenience 1 at 250 to 257 (sends
+    /// after an engine's first one and after the one that loads the drafter). A lenience above 0 changed the
+    /// reply in every case, with the argmax sampler too. See
     /// <c>docs/speculative-decoding.md</c>.</para>
     /// <para>Maps to the C API <c>engine_settings_set_speculative_decoding_config</c>.</para>
     /// </remarks>
@@ -697,7 +699,8 @@ public sealed record LiteRtConversationOptions
     /// This is the canonical use of extra context for the Gemma reasoning builds: the chat
     /// template branches on <c>{% if enable_thinking %}</c>. On a model whose template does not
     /// reference the key it is a harmless no-op. The runtime keeps the (often long) reasoning out of the KV
-    /// cache on later turns by default (see <see cref="FilterThinkingFromKvCache"/>, which also says how that
+    /// cache on later turns by default (<see cref="KeepThinkingInContext"/> keeps it in; see
+    /// <see cref="FilterThinkingFromKvCache"/>, which also says how that
     /// removal behaves on a model with linear attention or a local attention window). When both this and
     /// <see cref="ExtraContext"/> set <c>enable_thinking</c>, this flag wins. Gemma 4's template applies the
     /// switch in the system turn, which the runtime prefills with the first send, so the mode of the first send

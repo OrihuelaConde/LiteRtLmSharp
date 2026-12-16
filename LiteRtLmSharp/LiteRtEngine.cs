@@ -357,7 +357,7 @@ public sealed class LiteRtEngine : IDisposable
     /// set when the runtime's reason is about the drafter: a model without one fails with NOT_FOUND
     /// ("tf_lite_mtp_drafter not found in the model") or, without an embedding lookup, a bare RET_CHECK.</summary>
     internal const string MissingDrafterHint =
-        "EnableSpeculativeDecoding is set, and speculative decoding needs a model that ships a " +
+        "Speculative decoding is on (EnableSpeculativeDecoding or SpeculativeDecoding), and it needs a model that ships a " +
         "Multi-Token-Prediction drafter (LiteRtModelInfo.SupportsSpeculativeDecoding tells before loading). " +
         "Turn it off for this model.";
 

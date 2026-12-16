@@ -832,7 +832,7 @@ public sealed class LiteRtChatClient : IChatClient
     /// reply used all of it (<see cref="LiteRtConversation.LastReplyReachedContextLimit"/>), the turn carries
     /// <see cref="ChatFinishReason.Length"/> — deliberately OVERRIDING <see cref="ChatFinishReason.ToolCalls"/>,
     /// because a reply cut at the context limit, tool call included, is not one to continue as is; Length is
-    /// the caller's same-turn cue. After a reply with thinking the runtime removes the thinking from the KV
+    /// the caller's same-turn cue. After a reply with thinking the runtime by default removes the thinking from the KV
     /// cache, so the context can have room again and the next send works. Returns <c>null</c> (leave the
     /// content-derived reason) otherwise.
     /// </summary>
