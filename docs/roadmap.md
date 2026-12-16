@@ -841,8 +841,12 @@ states are as of 2026-10-12.
   which set is canonical. Closed on 2026-12-14: Google changed the guide to match the model card, and
   [embeddings.md](embeddings.md) now lists the model card's set only.
 - **PR #2552** (listing in upstream's bindings table): untouched since June.
-- **Gemma 4 bundles:** the base `.litertlm` files are unchanged (E2B and E4B byte-identical in size to
-  ours); the 2026-08-31 E2B commit only added a Tensor G6 variant. **EmbeddingGemma 2** bundles appeared
+- **Gemma 4 bundles:** rebuilt on 2026-12-14 (E2B and E4B on litert-community: externalized weights,
+  per-section SHA-256 hashes, the latest chat template, a GPU quality fix per its notes, 96 MiB and 160 MiB
+  smaller). The binding has not been run with the rebuilt files: the test suite, the figures in the docs and
+  CI use the earlier E2B file (2,588,147,712 bytes), which CI now downloads from a pinned revision of the
+  model repository. The MAUI sample downloads from `main`, so it gets the rebuilt files. Before that, the
+  base files were unchanged since our first download; the 2026-08-31 E2B commit only added a Tensor G6 variant. **EmbeddingGemma 2** bundles appeared
   on litert-community (text 270M, text-vision 440M, multimodal 740M, NPU variants per SoC).
 
 **Previous re-check: 2026-08-09 (v0.15.0 repin cycle).** Headline findings of that cycle:

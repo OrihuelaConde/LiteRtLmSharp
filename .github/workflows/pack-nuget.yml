@@ -33,7 +33,8 @@ on:
 
 env:
   MODEL_FILE: gemma-4-E2B-it.litertlm
-  MODEL_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm
+  # Same pinned revision as model-tests.yml (`main` moved to a rebuilt bundle on 2026-12-14).
+  MODEL_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/0cf3bf1bda4b23e529296ca85ea8ba97807e027c/gemma-4-E2B-it.litertlm
   # LFS oid of the file on Hugging Face; also guards against a cached/partial download. Same
   # values as model-tests.yml so both workflows share one model cache entry.
   MODEL_SHA256: 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
