@@ -6,6 +6,10 @@ name: Watch upstream LiteRT-LM releases
 # are closed automatically once the pin catches up to the version they reported (issue #3
 # lingered 11 days after the v0.14.0 repin because nothing closed it) or once a newer release
 # supersedes them. Costs seconds of ubuntu time.
+#
+# To dismiss a release that has nothing to package, close its issue with the label `upstream-skip`: the
+# watcher then files nothing for that version. Without the label, a closed issue is filed again on the next
+# run. An open issue whose title names an older pin gets its title updated.
 
 on:
   schedule:
@@ -54,15 +58,38 @@ jobs:
             echo "Up to date."; exit 0
           fi
 
-          # One issue per upstream version, whatever the pin was when it was filed.
+          # One issue per upstream version, whatever the pin was when it was filed. The lists are read into
+          # variables first: a failed query then stops the run instead of looking like an empty list.
+          open_issues=$(gh issue list --state open --search 'in:title "Upstream LiteRT-LM"' --limit 100 \
+                          --json number,title --jq '.[] | "\(.number)\t\(.title)"')
           already=0
           while IFS=$'\t' read -r num title; do
+            [ -z "$num" ] && continue
             ver=$(echo "$title" | sed -n 's/^Upstream LiteRT-LM \([^ ]*\) released.*/\1/p')
-            [ "$ver" = "$latest" ] && already=1
-          done < <(gh issue list --state open --search 'in:title "Upstream LiteRT-LM"' \
-                     --json number,title --jq '.[] | "\(.number)\t\(.title)"')
+            if [ "$ver" = "$latest" ]; then
+              already=1
+              want="Upstream LiteRT-LM $latest released (we pin $pinned)"
+              if [ "$title" != "$want" ]; then
+                echo "Updating the title of #$num to name the current pin"
+                gh issue edit "$num" --title "$want"
+              fi
+            fi
+          done <<< "$open_issues"
           if [ "$already" = 1 ]; then
             echo "Issue already open."; exit 0
+          fi
+
+          # A release dismissed on purpose: its issue was closed with the label upstream-skip.
+          skipped_issues=$(gh issue list --state closed --label upstream-skip --search 'in:title "Upstream LiteRT-LM"' --limit 100 \
+                             --json number,title --jq '.[] | "\(.number)\t\(.title)"')
+          dismissed=0
+          while IFS=$'\t' read -r num title; do
+            [ -z "$num" ] && continue
+            ver=$(echo "$title" | sed -n 's/^Upstream LiteRT-LM \([^ ]*\) released.*/\1/p')
+            if [ "$ver" = "$latest" ]; then dismissed=1; fi
+          done <<< "$skipped_issues"
+          if [ "$dismissed" = 1 ]; then
+            echo "Release $latest was dismissed (upstream-skip)."; exit 0
           fi
 
           new_url=$(gh issue create --title "Upstream LiteRT-LM $latest released (we pin $pinned)" --body "$(cat <<EOF

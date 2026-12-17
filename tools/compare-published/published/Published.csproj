@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The cases of ../Program.cs against a PUBLISHED LiteRtLmSharp version, restored from nuget.org.
+    Not part of LiteRtLmSharp.slnx. See ../README.md.
+
+      dotnet run -c Release                        the last published version (LiteRtLmApiBaselineVersion)
+      dotnet run -c Release -p:Published=1.3.0     another published version
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>ComparePublished</AssemblyName>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <Published Condition="'$(Published)' == ''">$(LiteRtLmApiBaselineVersion)</Published>
+    <!-- The cases set members that later versions deprecate or mark experimental. -->
+    <NoWarn>$(NoWarn);CS0618;CA1416;LITERTLM001;LITERTLM003;LITERTLM004</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Program.cs" />
+    <PackageReference Include="LiteRtLmSharp" Version="$(Published)" />
+    <PackageReference Include="LiteRtLmSharp.runtime.win-x64" Version="$(Published)" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+    <PackageReference Include="LiteRtLmSharp.runtime.linux-x64" Version="$(Published)" Condition="$([MSBuild]::IsOSPlatform('Linux')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' != 'Arm64'" />
+    <PackageReference Include="LiteRtLmSharp.runtime.linux-arm64" Version="$(Published)" Condition="$([MSBuild]::IsOSPlatform('Linux')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'" />
+    <PackageReference Include="LiteRtLmSharp.runtime.osx-arm64" Version="$(Published)" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
+  </ItemGroup>
+
+</Project>

@@ -61,6 +61,20 @@ picks its RID, like LLamaSharp).
    **Trusted Publishing** (the GitHub OIDC token is exchanged for a short-lived API key with
    `NuGet/login` — no stored secret).
 
+After a release reaches nuget.org, two things move so that the next release is compared with it:
+
+- `LiteRtLmApiBaselineVersion` in `Directory.Build.props` takes the new version. Until then, `dotnet pack`
+  compares with the version before it, and the changelog check reads the section of the new version.
+- The entries of each `PublicAPI.Unshipped.txt` go into the `PublicAPI.Shipped.txt` next to it. The
+  `#nullable enable` line stays in both files, and a `*REMOVED*` entry deletes its line from the shipped file
+  instead of moving there.
+
+Package validation does not exempt `[Experimental]` members. When a release changes or removes one on
+purpose, record the difference in a suppression file, which `dotnet pack` then accepts:
+`dotnet pack <project> -c Release -p:GenerateCompatibilitySuppressionFile=true` writes
+`CompatibilitySuppressions.xml` next to the project. Review the file before you commit it, and delete it
+after the release, when the baseline moves.
+
 Locally: `dotnet pack LiteRtLmSharp/LiteRtLmSharp.csproj -c Release -o .nupkgs` (managed) and
 the projects under `packaging/` (these need the natives already present in
 `runtimes/<rid>/native/`).

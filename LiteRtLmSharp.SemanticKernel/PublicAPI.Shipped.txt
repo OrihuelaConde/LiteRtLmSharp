@@ -1,0 +1,32 @@
+#nullable enable
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.EnableConstrainedDecoding.get -> bool?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.EnableConstrainedDecoding.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.EnableThinking.get -> bool?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.EnableThinking.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.FrequencyPenalty.get -> float?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.FrequencyPenalty.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.LiteRtPromptExecutionSettings() -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.MaxTokens.get -> int?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.MaxTokens.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.NoRepeatNgramSize.get -> int?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.NoRepeatNgramSize.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.PresencePenalty.get -> float?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.PresencePenalty.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.Seed.get -> int?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.Seed.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.SuppressTokens.get -> System.Collections.Generic.IReadOnlyList<int>?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.SuppressTokens.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.Temperature.get -> float?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.Temperature.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.TopK.get -> int?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.TopK.set -> void
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.TopP.get -> float?
+LiteRtLmSharp.SemanticKernel.LiteRtPromptExecutionSettings.TopP.set -> void
+Microsoft.SemanticKernel.LiteRtKernelBuilderExtensions
+static Microsoft.SemanticKernel.LiteRtKernelBuilderExtensions.AddLiteRtChatCompletion(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, LiteRtLmSharp.LiteRtEngine! engine, string? modelId = null, string? serviceId = null, LiteRtLmSharp.LiteRtConversationOptions? optionsTemplate = null, LiteRtLmSharp.Extensions.AI.LiteRtStatefulConversationOptions? statefulConversations = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.SemanticKernel.LiteRtKernelBuilderExtensions.AddLiteRtChatCompletion(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, LiteRtLmSharp.LiteRtEngineOptions! options, string? modelId = null, string? serviceId = null, bool eager = false, LiteRtLmSharp.LiteRtConversationOptions? optionsTemplate = null, LiteRtLmSharp.Extensions.AI.LiteRtStatefulConversationOptions? statefulConversations = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.SemanticKernel.LiteRtKernelBuilderExtensions.AddLiteRtChatCompletion(this Microsoft.SemanticKernel.IKernelBuilder! builder, LiteRtLmSharp.LiteRtEngine! engine, string? modelId = null, string? serviceId = null, LiteRtLmSharp.LiteRtConversationOptions? optionsTemplate = null, LiteRtLmSharp.Extensions.AI.LiteRtStatefulConversationOptions? statefulConversations = null) -> Microsoft.SemanticKernel.IKernelBuilder!
+static Microsoft.SemanticKernel.LiteRtKernelBuilderExtensions.AddLiteRtChatCompletion(this Microsoft.SemanticKernel.IKernelBuilder! builder, LiteRtLmSharp.LiteRtEngineOptions! options, string? modelId = null, string? serviceId = null, bool eager = false, LiteRtLmSharp.LiteRtConversationOptions? optionsTemplate = null, LiteRtLmSharp.Extensions.AI.LiteRtStatefulConversationOptions? statefulConversations = null) -> Microsoft.SemanticKernel.IKernelBuilder!
+static Microsoft.SemanticKernel.LiteRtKernelBuilderExtensions.AddLiteRtEmbeddingGenerator(this Microsoft.SemanticKernel.IKernelBuilder! builder, LiteRtLmSharp.LiteRtEmbeddingEngine! engine, string? modelId = null, string? serviceId = null, LiteRtLmSharp.LiteRtEmbeddingOptions? defaultOptions = null) -> Microsoft.SemanticKernel.IKernelBuilder!
+static Microsoft.SemanticKernel.LiteRtKernelBuilderExtensions.AddLiteRtEmbeddingGenerator(this Microsoft.SemanticKernel.IKernelBuilder! builder, LiteRtLmSharp.LiteRtEmbeddingEngineOptions! options, string? modelId = null, string? serviceId = null, bool eager = false, LiteRtLmSharp.LiteRtEmbeddingOptions? defaultOptions = null) -> Microsoft.SemanticKernel.IKernelBuilder!

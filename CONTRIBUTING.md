@@ -93,6 +93,23 @@ hang otherwise outlives the test run and keeps the model loaded.
   Linux and Windows for every PR.
 - **Update the README/docs** when you change user-visible behavior.
 
+## Public API and changelog checks
+
+The build and CI check two things for you:
+
+- **The public API list.** Each managed project has `PublicAPI.Shipped.txt`, the public API of the last
+  release, and `PublicAPI.Unshipped.txt`, what is new since then. A public member that neither file lists
+  fails the build (RS0016). Add it to `PublicAPI.Unshipped.txt`; your IDE offers the fix, and so does
+  `dotnet format analyzers <project> --diagnostics RS0016 --severity info`. Removing or changing a shipped
+  member fails the build too (RS0017), and it fails `dotnet pack`, which compares the package with the last
+  version on nuget.org.
+- **The changelog.** Every new public type, and every new member of a type that already shipped, has to be
+  named under `### Added` in the `## [Unreleased]` section of `CHANGELOG.md`. Run
+  `python3 .github/scripts/check-changelog.py` (`python` on Windows) to see what is missing.
+
+A reviewer applies the rules in [`CODING_STANDARDS.md`](CODING_STANDARDS.md), which cover what a program can't
+check: claims about a published version, and measurements.
+
 ## License
 
 By contributing you agree that your contributions are licensed under the project's
