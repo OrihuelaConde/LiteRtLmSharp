@@ -33,13 +33,14 @@ on:
 
 env:
   MODEL_FILE: gemma-4-E2B-it.litertlm
-  MODEL_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm
+  # Same pinned revision as model-tests.yml (the bundle rebuilt on 2026-12-14).
+  MODEL_URL: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/ee5aff3ceb300961612fa38b314dd4ff8dfabea0/gemma-4-E2B-it.litertlm
   # LFS oid of the file on Hugging Face; also guards against a cached/partial download. Same
   # values as model-tests.yml so both workflows share one model cache entry.
-  MODEL_SHA256: 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+  MODEL_SHA256: 3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415
   # The embedding model for the embeddings smoke leg; same values and cache key as model-tests.yml.
   EMBEDDING_MODEL_FILE: embeddinggemma-2-text-270m.litertlm
-  EMBEDDING_MODEL_URL: https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm/resolve/main/embeddinggemma-2-text-270m.litertlm
+  EMBEDDING_MODEL_URL: https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm/resolve/9be6e8b90982095dc05c2bd162e4b954ee4dbac7/embeddinggemma-2-text-270m.litertlm
   EMBEDDING_MODEL_SHA256: 2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb
 
 jobs:
@@ -125,10 +126,13 @@ jobs:
           done
 
           # win-x64 must carry the DirectX Shader Compiler pair: the official Dawn backend has no FXC
-          # fallback, and the consumer smoke's GPU leg cannot prove their presence on a GPU-less runner.
+          # fallback (without dxcompiler.dll the GPU engine fails to create), and the consumer smoke's
+          # GPU leg cannot prove their presence on a GPU-less runner. dxil.dll ships beside dxcompiler.dll
+          # as a conservative choice: on LiteRT-LM v0.20.0 with one RTX 3080, one GPU run without dxil.dll
+          # (cache disabled) still loaded and answered.
           if [ -d runtimes/win-x64/native ] && [ -n "$(ls runtimes/win-x64/native 2>/dev/null)" ]; then
             for dxc in dxcompiler.dll dxil.dll; do
-              [ -f "runtimes/win-x64/native/$dxc" ] || { echo "::error::win-x64 natives lack $dxc (Dawn on D3D12 requires it)"; exit 1; }
+              [ -f "runtimes/win-x64/native/$dxc" ] || { echo "::error::win-x64 natives lack $dxc (the package ships the DirectX Shader Compiler pair; Dawn on D3D12 requires dxcompiler.dll)"; exit 1; }
             done
           fi
 
@@ -214,6 +218,7 @@ jobs:
         with:
           path: models/${{ env.MODEL_FILE }}
           key: litertlm-model-${{ env.MODEL_SHA256 }}
+          enableCrossOsArchive: true
 
       - name: Download model
         if: steps.model-cache.outputs.cache-hit != 'true'
@@ -275,7 +280,7 @@ jobs:
           $dawn = (Select-String -Path gpu-stderr.txt -Pattern 'dawn|WebGPU' -AllMatches | Measure-Object).Count
           Write-Host "gpu exit=$code, WebGPU/Dawn stderr lines=$dawn"
           # Signatures that mean the package is broken regardless of the runner having a GPU: the DXC
-          # pair was not found or not preloaded (Dawn: "DynamicLib.Open: dxil.dll Windows Error: 87"),
+          # pair was not found or not preloaded (Dawn: "DynamicLib.Open: dxcompiler.dll Windows Error: 87"),
           # or the embedded GPU sampler is gone (the runtime warns and samples on CPU). The official
           # monolith prints WebGPU lines at load even in those states, so a line count alone is blind to them.
           $broken = Select-String -Path gpu-stderr.txt -Pattern 'dxil\.dll|dxcompiler\.dll|Falling back to CPU sampling'

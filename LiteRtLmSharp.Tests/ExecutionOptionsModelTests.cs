@@ -5,10 +5,10 @@ using Xunit.Abstractions;
 namespace LiteRtLmSharp.Tests;
 
 /// <summary>
-/// Engine and conversation options added by native LiteRT-LM v0.18.0: the Metal residency set, the per-image
-/// vision token cap and per-conversation speculative decoding. Each
-/// test loads its own engine (one engine alive at a time; the assembly disables parallelization). Skipped
-/// unless LITERTLM_TEST_MODEL is set; the vision cases also need LITERTLM_TEST_VISION=1.
+/// Engine and conversation options: the Metal residency set, the per-image vision token cap and
+/// per-conversation speculative decoding. Each test loads its own engine (one engine alive at a time; the
+/// assembly disables parallelization). Skipped unless LITERTLM_TEST_MODEL is set; the vision cases also need
+/// LITERTLM_TEST_VISION=1.
 /// </summary>
 public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
 {
@@ -38,14 +38,18 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         Assert.Contains("Paris", conv.Send("What is the capital of France? One word.").Text, StringComparison.OrdinalIgnoreCase);
     }
 
+    // The speculative decoding tests set the deprecated EnableSpeculativeDecoding on purpose: it has to keep
+    // working until it is removed.
+#pragma warning disable CS0618
     /// <summary>
     /// Per-conversation speculative decoding on an engine loaded without it. <c>true</c> loads the MTP
     /// drafter for that conversation: on CPU the engine gets a cache directory of its own, and the drafter's
-    /// compiled cache must appear there only then. The drafter then stays on the engine, so the binding
-    /// passes the engine setting to later conversations that leave the option unset (the runtime would
-    /// otherwise keep drafting for them: 0.80× decode on CPU, measured). A conversation that opts out on a
-    /// speculative engine also answers. Timings are informational: speculative decoding does not speed up
-    /// desktop CPU or GPU (see docs/speculative-decoding.md).
+    /// compiled cache must appear there only then. A later conversation that leaves the option unset, and a
+    /// conversation that opts out on a speculative engine, also answer. Which path an unset conversation
+    /// takes after the drafter loaded is pinned by
+    /// <see cref="ConversationSpeculativeDecoding_Unset_DecodesPlainAfterAnotherConversationLoadedTheDrafter"/>.
+    /// Timings are informational: speculative decoding does not speed up desktop CPU or GPU (see
+    /// docs/speculative-decoding.md).
     /// </summary>
     [SkippableFact]
     public void ConversationSpeculativeDecoding_OverridesTheEngineSetting()
@@ -67,12 +71,10 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
             {
                 AskForPlanets(engine, null, "engine off, conversation inherits");
                 Assert.False(DrafterCached(), "The drafter loaded although no conversation asked for it.");
-                Assert.False(engine.DrafterLoadedByAConversation);
 
                 AskForPlanets(engine, true, "engine off, conversation on");
                 if (cacheDir is not null)
                     Assert.True(DrafterCached(), "EnableSpeculativeDecoding = true did not load the drafter.");
-                Assert.True(engine.DrafterLoadedByAConversation);
 
                 AskForPlanets(engine, null, "engine off, conversation inherits after the drafter loaded");
             }
@@ -94,6 +96,55 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// <see cref="LiteRtSpeculativeDecodingOptions"/> reaches the runtime, from the engine and from a conversation,
+    /// field by field: on an engine whose lenience is 1 (every drafted token is accepted), a conversation that
+    /// only turns speculation on inherits that lenience and, with the argmax sampler, gives another reply than
+    /// one that sets its own lenience to 0; an Adaptive conversation answers. A legacy flag that contradicts the
+    /// mode is rejected, on the engine and on a conversation. The speeds are informational.
+    /// </summary>
+    [SkippableFact]
+    public void SpeculativeDecodingOptions_ModeAndLenience_ReachTheRuntime()
+    {
+        SkipWithoutModel();
+        Skip.IfNot(LiteRtModelInfo.Read(Model!).SupportsSpeculativeDecoding, "The test model has no MTP drafter.");
+        LiteRtEngine.SetMinLogLevel(3);
+
+        Assert.Throws<ArgumentException>(() => LiteRtEngine.Load(new LiteRtEngineOptions
+        {
+            ModelPath = Model!, Backend = Backend, EnableSpeculativeDecoding = true,
+            SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Off },
+        }));
+
+        using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
+        {
+            ModelPath = Model!, Backend = Backend, MaxNumTokens = 2048, EnableBenchmark = true,
+            SpeculativeDecoding = new() { Lenience = 1f },   // no mode: the engine stays off until a conversation asks
+        });
+        string Ask(LiteRtSpeculativeDecodingOptions options, string label)
+        {
+            using var conv = engine.CreateConversation(new LiteRtConversationOptions
+            {
+                MaxOutputTokens = 96, EnableThinking = false, SpeculativeDecoding = options,
+                Sampler = new LiteRtSamplerParams { Strategy = LiteRtSamplerType.Greedy },
+            });
+            string text = conv.Send("Write four sentences about how a lighthouse works.").Text ?? "";
+            output.WriteLine($"{label}: {conv.GetBenchmarkInfo()?.LastDecodeTokensPerSecond:F1} tok/s: {text}");
+            Assert.False(string.IsNullOrWhiteSpace(text), $"{label}: empty reply.");
+            return text;
+        }
+
+        string exact = Ask(new() { Mode = LiteRtSpeculativeDecodingMode.On, Lenience = 0f }, "On, lenience 0");
+        string lenient = Ask(new() { Mode = LiteRtSpeculativeDecodingMode.On }, "On, the engine's lenience of 1");
+        Ask(new() { Mode = LiteRtSpeculativeDecodingMode.Adaptive }, "Adaptive");
+        Assert.NotEqual(exact, lenient);
+
+        Assert.Throws<ArgumentException>(() => engine.CreateConversation(new LiteRtConversationOptions
+        {
+            EnableSpeculativeDecoding = false, SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Adaptive },
+        }));
+    }
+
     private void AskForPlanets(LiteRtEngine engine, bool? speculative, string label)
     {
         using var conv = engine.CreateConversation(new LiteRtConversationOptions
@@ -103,6 +154,54 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         string text = conv.Send("List the first five planets of the solar system, comma separated.").Text ?? "";
         output.WriteLine($"{label}: {conv.GetBenchmarkInfo()?.LastDecodeTokensPerSecond:F1} tok/s: {text}");
         Assert.Contains("Mercury", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// On an engine loaded without speculative decoding, a conversation that leaves
+    /// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/> unset decodes plain, also after another
+    /// conversation loaded the drafter with <c>true</c>. A hot sampler with a fixed seed tells the two paths
+    /// apart by the text: the plain and the speculative replies differ, and each is reproducible. If the
+    /// runtime kept drafting for unset conversations once a drafter was loaded, the last reply would equal the
+    /// speculative one instead of the first. Skips where the plain and speculative replies are equal, since
+    /// the text then cannot tell the paths apart. Every conversation here sets a sampler, so it carries a
+    /// session config; a conversation created with no options at all is not covered by this test (with the
+    /// gemma-4 E2B file published until 2026-12-13 the engine default is argmax, whose reply is the same on both paths), only by a decode-rate measurement on
+    /// Windows CPU.
+    /// </summary>
+    [SkippableFact]
+    public void ConversationSpeculativeDecoding_Unset_DecodesPlainAfterAnotherConversationLoadedTheDrafter()
+    {
+        SkipWithoutModel();
+        Skip.IfNot(LiteRtModelInfo.Read(Model!).SupportsSpeculativeDecoding, "The test model has no MTP drafter.");
+        LiteRtEngine.SetMinLogLevel(3);
+
+        using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
+        {
+            ModelPath = Model!, Backend = Backend, MaxNumTokens = 2048, EnableBenchmark = true,
+        });
+
+        string plain = WriteAboutPlanets(engine, null, "unset, before the drafter loaded");
+        string spec = WriteAboutPlanets(engine, true, "true, loads the drafter");
+        Skip.If(plain == spec,
+            "The plain and speculative replies are equal on this backend, so the text cannot tell the paths apart.");
+        string after = WriteAboutPlanets(engine, null, "unset, after the drafter loaded");
+
+        Assert.Equal(plain, after);
+    }
+
+    private string WriteAboutPlanets(LiteRtEngine engine, bool? speculative, string label)
+    {
+        using var conv = engine.CreateConversation(new LiteRtConversationOptions
+        {
+            Sampler = new LiteRtSamplerParams
+            {
+                Strategy = LiteRtSamplerType.TopP, TopK = 64, TopP = 1.0f, Temperature = 1.5f, Seed = 7,
+            },
+            MaxOutputTokens = 64, EnableSpeculativeDecoding = speculative,
+        });
+        string text = conv.Send("Write a short paragraph about the planets of the solar system.").Text ?? "";
+        output.WriteLine($"{label}: {conv.GetBenchmarkInfo()?.LastDecodeTokensPerSecond:F1} tok/s: {text}");
+        return text;
     }
 
     /// <summary>
@@ -140,6 +239,8 @@ public sealed class ExecutionOptionsModelTests(ITestOutputHelper output)
         using var plain = engine.CreateConversation(new LiteRtConversationOptions { MaxOutputTokens = 8 });
         Assert.False(string.IsNullOrEmpty(plain.Send("Say hello.").Text));
     }
+
+#pragma warning restore CS0618
 
     /// <summary>
     /// A per-image <see cref="LiteRtConversationOptions.VisualTokenBudget"/> downscales images to a smaller

@@ -5,6 +5,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- The C API tests call the native functions directly, with out pointers to locals. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The tests use the experimental session checkpoints, rewind and reset, the experimental model sync and the
+         experimental lenience of speculative decoding. -->
+    <NoWarn>$(NoWarn);LITERTLM001;LITERTLM003;LITERTLM004</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

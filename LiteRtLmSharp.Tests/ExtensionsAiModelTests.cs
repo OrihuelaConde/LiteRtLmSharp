@@ -23,6 +23,60 @@ public sealed class ExtensionsAiModelTests
         MaxNumTokens = 2048,
     };
 
+    /// <summary>
+    /// Two clients over one engine share the engine's gate: requests made at the same time are serialized, so
+    /// each argmax reply matches the reply a single client gives (the runtime does not support two generations
+    /// in flight on one engine).
+    /// </summary>
+    [SkippableFact]
+    public async Task TwoClientsOverOneEngine_AreSerialized()
+    {
+        Skip.If(string.IsNullOrEmpty(Model) || !File.Exists(Model),
+            "Set LITERTLM_TEST_MODEL to a .litertlm file to run.");
+
+        using var engine = LiteRtEngine.Load(Options());
+        using var first = new LiteRtChatClient(engine);
+        using var second = new LiteRtChatClient(engine);
+        var greedy = new ChatOptions { TopK = 1, MaxOutputTokens = 48 };
+        ChatMessage[] prompt = [new(ChatRole.User, "Write a short story about a lighthouse keeper who finds a message in a bottle.")];
+
+        string reference = (await first.GetResponseAsync(prompt, greedy)).Text;
+        ChatResponse[] replies = await Task.WhenAll(
+            Task.Run(() => first.GetResponseAsync(prompt, greedy)),
+            Task.Run(() => second.GetResponseAsync(prompt, greedy)));
+
+        Assert.Same(first.Gate, second.Gate);
+        Assert.Equal(reference, replies[0].Text);
+        Assert.Equal(reference, replies[1].Text);
+    }
+
+    /// <summary>
+    /// A stream holds the engine's gate until it ends or is disposed, so a call on another client over the same
+    /// engine waits for it, and goes through once the stream is disposed.
+    /// </summary>
+    [SkippableFact]
+    public async Task AnOpenStream_MakesAnotherClientOverTheEngineWait()
+    {
+        Skip.If(string.IsNullOrEmpty(Model) || !File.Exists(Model),
+            "Set LITERTLM_TEST_MODEL to a .litertlm file to run.");
+
+        using var engine = LiteRtEngine.Load(Options());
+        using var first = new LiteRtChatClient(engine);
+        using var second = new LiteRtChatClient(engine);
+        var options = new ChatOptions { TopK = 1, MaxOutputTokens = 48 };
+        ChatMessage[] prompt = [new(ChatRole.User, "Write a short story about a lighthouse keeper who finds a message in a bottle.")];
+
+        await using IAsyncEnumerator<ChatResponseUpdate> stream = first.GetStreamingResponseAsync(prompt, options).GetAsyncEnumerator();
+        Assert.True(await stream.MoveNextAsync());
+
+        Task<ChatResponse> waiting = second.GetResponseAsync([new ChatMessage(ChatRole.User, "Reply with one short word: hello")], options);
+        await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(2)));
+        Assert.False(waiting.IsCompleted, "The second client went through while the first stream held the gate.");
+
+        await stream.DisposeAsync();
+        Assert.False(string.IsNullOrWhiteSpace((await waiting).Text));
+    }
+
     [SkippableFact]
     public async Task ChatClient_BlockingAndStreaming_ProduceText()
     {
@@ -343,8 +397,9 @@ public sealed class ExtensionsAiModelTests
         Skip.If(string.IsNullOrEmpty(Model) || !File.Exists(Model)
                 || Environment.GetEnvironmentVariable("LITERTLM_TEST_VISION") != "1",
             "Set LITERTLM_TEST_VISION=1 and LITERTLM_TEST_MODEL to an audio-capable .litertlm (e.g. gemma-4-E2B-it) to run.");
-        // gemma-4's audio sub-model is CPU-constrained, so audio engine creation fails on a gpu backend.
-        Skip.If(Backend == "gpu", "Audio is CPU-constrained on gemma-4; the GPU leg is skipped (see the native audio test).");
+        // The gemma-4 files published until 2026-12-13 allow audio on CPU only, so engine creation with audio on
+        // a gpu backend fails with them. The rebuilt E2B file allows it; the native audio test covers that case.
+        Skip.If(Backend == "gpu", "Audio through the chat client runs in the CPU pass only (see the native audio test for the GPU backend).");
 
         using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
         {

@@ -17,9 +17,9 @@ Microsoft Agent Framework and plain MEAI from the same registration.
 | `LiteRtLmSharp.SemanticKernel` | `LiteRtLmSharp` + `LiteRtLmSharp.Extensions.AI` (same version) + `Microsoft.SemanticKernel.Abstractions` 1.77.0 + `Microsoft.Extensions.AI` 10.7.0 | `net10.0` |
 
 ```xml
-<PackageReference Include="LiteRtLmSharp" Version="1.3.0" />
-<PackageReference Include="LiteRtLmSharp.runtime.win-x64" Version="1.3.0" />
-<PackageReference Include="LiteRtLmSharp.SemanticKernel" Version="1.3.0" />
+<PackageReference Include="LiteRtLmSharp" Version="1.4.0" />
+<PackageReference Include="LiteRtLmSharp.runtime.win-x64" Version="1.4.0" />
+<PackageReference Include="LiteRtLmSharp.SemanticKernel" Version="1.4.0" />
 ```
 
 ## Quick start
@@ -29,7 +29,7 @@ using LiteRtLmSharp;
 using Microsoft.SemanticKernel;
 using Microsoft.SemanticKernel.ChatCompletion;
 
-// One call is the whole integration: the container loads/owns/disposes a single shared engine and exposes
+// One call is the whole integration: the container loads/owns/disposes the engine and exposes
 // the model as an IChatCompletionService (and, underneath, as a Microsoft.Extensions.AI IChatClient).
 var builder = Kernel.CreateBuilder();
 builder.AddLiteRtChatCompletion(new LiteRtEngineOptions
@@ -44,11 +44,61 @@ Kernel kernel = builder.Build();
 Console.WriteLine(await kernel.InvokePromptAsync("Write one upbeat sentence about on-device AI."));
 ```
 
-`eager: true` loads the weights at registration (surfacing a bad model path/backend there) instead of lazily
-on first use. To use an engine you already loaded (and will dispose yourself), pass it instead of options:
+A service registered from options loads its engine on its first call, so a bad model path or backend fails at that
+call. `eager: true` loads the weights at registration and fails there instead. It has no effect when an engine from
+equal options, or one you registered, already serves the service. An eager engine that is never resolved lives until
+the process ends.
+
+To use an engine you already loaded and will dispose yourself, pass it instead of options:
 `builder.AddLiteRtChatCompletion(engine, modelId: "gemma-4-E2B-it")`. Both overloads exist on `IKernelBuilder`
-and `IServiceCollection`, and take an optional `serviceId` for keyed registration (e.g. an on-device service
-alongside a cloud one).
+and `IServiceCollection`.
+
+### Register several models
+
+To register several on-device models, or an on-device service next to a cloud one, give each one a `serviceId`:
+
+```csharp
+using LiteRtLmSharp;
+using LiteRtLmSharp.SemanticKernel;
+using Microsoft.SemanticKernel;
+
+var builder = Kernel.CreateBuilder();
+builder.AddLiteRtChatCompletion(new LiteRtEngineOptions
+{
+    ModelPath = "gemma-4-E2B-it.litertlm", MaxNumTokens = 4096, AllowMultipleEngines = true,
+}, serviceId: "fast");
+builder.AddLiteRtChatCompletion(new LiteRtEngineOptions
+{
+    ModelPath = "gemma-4-E4B-it.litertlm", MaxNumTokens = 4096, AllowMultipleEngines = true,
+}, serviceId: "smart");
+Kernel kernel = builder.Build();
+
+// Pick the service per prompt. A prompt with no ServiceId uses the last service registered.
+var settings = new LiteRtPromptExecutionSettings { ServiceId = "smart" };
+Console.WriteLine(await kernel.InvokePromptAsync("Explain tides in one line.", new KernelArguments(settings)));
+```
+
+A `serviceId` works like a key in the Microsoft.Extensions.AI connector: the chat client, and from options its
+engine, are registered under it. Service ids with equal options share one engine, and different options load one
+engine each, so set `AllowMultipleEngines` on each of them.
+[Register several models](extensions-ai.md#register-several-models) compares the two cases and lists the rules for
+registering a key again.
+
+Semantic Kernel adds these rules:
+
+- **A service's engine loads when the service first runs.** That includes a prompt with no `ServiceId`, which runs the
+  last service registered. Building the kernel or looking up an `IChatCompletionService` loads nothing, but resolving
+  a service's `IChatClient` or `LiteRtEngine` does load its engine. To load one ahead of time, pass `eager: true`, as in
+  `builder.AddLiteRtChatCompletion(options, serviceId: "smart", eager: true)`.
+- **The first `serviceId` is also registered without a key.** When no client or engine is registered without a key,
+  the first `serviceId`'s client and, from options, its engine also answer `GetRequiredService<IChatClient>()` and
+  `GetRequiredService<LiteRtEngine>()`. A prompt with no `ServiceId` still runs the last service registered. A later
+  `AddLiteRtChatClient` or `AddLiteRtChatCompletion` without a key and with a different engine or different options
+  then throws `InvalidOperationException`, so register that one first. With equal options, the first `serviceId`'s
+  client stays, with its template and stateful settings.
+- **What you registered yourself is used.** A `LiteRtEngine` you registered without a key, before these calls, serves
+  every `serviceId` from options: the options load no other engine, whatever they say. An `IChatClient` you registered
+  under a `serviceId` isn't replaced.
 
 ### Chat with history (streaming)
 
@@ -85,14 +135,15 @@ prompt template's YAML) works equally well.
 | `Seed` | `seed` | sampler seed |
 | `EnableThinking` | `enable_thinking` | reasoning mode (see below) |
 | `EnableConstrainedDecoding` | `enable_constrained_decoding` | force schema-constrained tool-call arguments ([Function calling](#function-calling)) |
-| `NoRepeatNgramSize` | `no_repeat_ngram_size` | ban repeating any n-gram of that size within the reply (native v0.15.0+) |
-| `SuppressTokens` | `suppress_tokens` | token ids that can never be sampled — an `int[]` (a JSON array works from prompt templates); find ids with `LiteRtEngine.Tokenize` (native v0.15.0+) |
+| `NoRepeatNgramSize` | `no_repeat_ngram_size` | ban repeating any n-gram of that size within the reply |
+| `SuppressTokens` | `suppress_tokens` | token ids that can never be sampled — an `int[]` (a JSON array works from prompt templates); find ids with `LiteRtEngine.Tokenize` |
 
 ### Conversation-options template (per-service)
 
 `LiteRtPromptExecutionSettings` covers the per-request sampler/output knobs, but a few conversation-level
 settings have no execution-settings surface: `SystemMessage`, `LoraPath` / `AudioLoraPath`, `StreamToolCalls`,
-`VisualTokenBudget`, `FilterThinkingFromKvCache`, `ExtraContext`, `EnableSpeculativeDecoding`, and a
+`VisualTokenBudget`, `FilterThinkingFromKvCache`, `KeepThinkingInContext`, `ExtraContext`,
+`SpeculativeDecoding` (and the deprecated `EnableSpeculativeDecoding`), and a
 session-default `MaxOutputTokens`.
 Pass them once as a `LiteRtConversationOptions` template on the registration and they apply to every call:
 
@@ -136,16 +187,17 @@ ChatHistory:  [System, User₁, Assistant₁, User₂]   (what SK hands the conn
                  (re-prefilled each call)     (generates)
 ```
 
-This keeps SK's history and the model's KV cache in lockstep (SK owns the history and can edit it). The cost
-is an `O(history)` prefill per turn — fine for typical chats; for very long conversations, drive the native
-[`LiteRtConversation`](conversation-state.md) API directly. Calls are **serialized** (one live chat engine per
-process; conversations are not thread-safe), and the engine lifecycle is handled by the
-[Extensions.AI registration](extensions-ai.md) the connector builds on. A `ChatHistory` system message is
-restored through that same History path, so this connector was **never** affected by the pre-v0.14.0
-`LiteRtConversationOptions.SystemMessage` bug. And any `LiteRtEngineOptions` you pass to
-`AddLiteRtChatCompletion`, including the v0.14.0 additions (`NumThreads`, LoRA ranks) and
-`ActivationDataType` (`Float32` by default since 1.3.0), flows straight through: engine-level settings are
-fixed when the engine loads, so they go in those options rather than in the execution settings.
+This keeps SK's history and the model's KV cache in lockstep (SK owns the history and can edit it), and a
+`ChatHistory` system message is restored through that same History path. The cost is an `O(history)` prefill
+per turn — fine for typical chats; for very long conversations, drive the native
+[`LiteRtConversation`](conversation-state.md) API directly.
+
+Calls are **serialized per engine**, which is the binding's choice (see [Design](extensions-ai.md#design) in
+the Extensions.AI guide), and the engine lifecycle is handled by the
+[Extensions.AI registration](extensions-ai.md) the connector builds on. Any `LiteRtEngineOptions` you pass to
+`AddLiteRtChatCompletion`, including `NumThreads`, the LoRA ranks, and `ActivationDataType` (`Float32` by
+default since 1.3.0), flows straight through: engine-level settings are fixed when the engine loads, so they go
+in those options rather than in the execution settings.
 
 ## Function calling
 
@@ -199,7 +251,7 @@ but cannot *force* a call the way a cloud API's server-enforced `tool_choice: "r
 ## Structured output (`response_format`)
 
 A raw JSON-Schema `JsonElement` under the standard `response_format` execution-settings key is
-**enforced during sampling** (native LiteRT-LM v0.15.0+): SK's adapter converts it into a
+**enforced during sampling**: SK's adapter converts it into a
 Microsoft.Extensions.AI schema `ResponseFormat`, and the connector arms the LlGuidance constraint
 provider so the reply is guaranteed to be a conforming JSON document.
 
@@ -277,8 +329,9 @@ var reply = await chat.GetChatMessageContentsAsync(history);
 ```
 
 The engine must have been loaded with the matching modality enabled (`LiteRtEngineOptions.VisionBackend` /
-`AudioBackend`) on a multimodal model. Only the final user message's media is sent (prior turns are restored as
-text). See [docs/extensions-ai.md](extensions-ai.md#multimodal-image--audio) for the details.
+`AudioBackend`) on a multimodal model. Images on earlier turns of the `ChatHistory` are sent too, so the model
+can answer about a picture from an earlier turn: with the picture on the first user turn and the question on
+the third, the reply named the picture's color (LiteRT-LM v0.20.0, win-x64, CPU, gemma-4 E2B). See [docs/extensions-ai.md](extensions-ai.md#multimodal-image--audio) for the details.
 
 ## Scope
 

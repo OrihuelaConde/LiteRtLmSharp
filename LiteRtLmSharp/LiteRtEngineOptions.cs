@@ -5,8 +5,15 @@ public sealed record LiteRtEngineOptions
 {
     /// <summary>Path to the <c>.litertlm</c> (or <c>.task</c>) model file. Must be set —
     /// <see cref="LiteRtEngine.Load"/> throws <see cref="System.ArgumentException"/> when it is empty.
-    /// (Deliberately not <c>required</c>: future native versions add alternate model sources — e.g.
-    /// loading from a file descriptor — which will land here as sibling properties.)</summary>
+    /// (Deliberately not <c>required</c>: the native API has other model sources — e.g. loading from a file
+    /// descriptor, which this binding does not expose — that would be added here as sibling properties.)</summary>
+    /// <remarks>On Windows, a path with characters outside ASCII, such as an accented letter in the user name,
+    /// works: unless the process uses the UTF-8 code page, the binding gives the runtime an ASCII spelling of
+    /// the same file, the folder's 8.3 short path or a DOS device name (<c>\\?\LiteRtLmSharp-…</c>) that exists
+    /// while the engine is alive. Without it, the runtime (LiteRT-LM v0.18.0 to v0.20.1, ANSI code page 1252)
+    /// failed to load such a model on the GPU and left no usable compiled cache on the CPU. With a file name
+    /// outside ASCII, the compiled cache files carry the device name in place of the file's name. See
+    /// <c>docs/engine-tuning.md</c>, "Model and cache paths on Windows".</remarks>
     public string ModelPath { get; init; } = "";
 
     /// <summary>Backend to run the model on. Defaults to <see cref="LiteRtBackend.Cpu"/>. Use
@@ -17,30 +24,39 @@ public sealed record LiteRtEngineOptions
     /// <summary>
     /// Backend for the vision encoder, enabling <b>image</b> input. <c>null</c> (default) leaves vision
     /// unconfigured — image attachments will not work. Requires a multimodal model (e.g. the Gemma 4
-    /// E-series); on a text-only model setting this has no effect.
+    /// E-series); on a text-only model the engine loads, but creating a conversation fails.
     /// </summary>
     /// <remarks>
-    /// Maps to the <c>vision_backend_str</c> parameter of the C API <c>engine_settings_create</c>.
+    /// <para>Leave this <c>null</c> on a text-only model. With a backend set,
+    /// <see cref="LiteRtEngine.CreateConversation"/> fails with <c>NOT_FOUND</c> ("tf_lite_vision_encoder not
+    /// found in the model"), measured on LiteRT-LM v0.20.0 with Phi-4-mini-instruct (win-x64, CPU).</para>
+    /// <para>Maps to the <c>vision_backend_str</c> parameter of the C API <c>engine_settings_create</c>.
     /// May differ from <see cref="Backend"/> (e.g. main on <see cref="LiteRtBackend.Gpu"/>, vision on
     /// <see cref="LiteRtBackend.Cpu"/>). Pair with image attachments via
     /// <see cref="LiteRtAttachment.Image(System.ReadOnlySpan{byte})"/> and tune the image prefill budget
-    /// with <see cref="LiteRtConversationOptions.VisualTokenBudget"/>.
+    /// with <see cref="LiteRtConversationOptions.VisualTokenBudget"/>.</para>
     /// </remarks>
     public LiteRtBackend? VisionBackend { get; init; }
 
     /// <summary>
     /// Backend for the audio encoder, enabling <b>audio</b> input. <c>null</c> (default) leaves audio
     /// unconfigured — audio attachments will not work. Requires a model with audio support (e.g. the
-    /// Gemma 4 E-series); a no-op on models without it.
+    /// Gemma 4 E-series); on a model without it the engine loads, but creating a conversation fails.
     /// </summary>
     /// <remarks>
-    /// A model may constrain which backend its audio encoder accepts. The Gemma 4 audio sub-model
-    /// requires <b>CPU</b>: passing <see cref="LiteRtBackend.Gpu"/> makes <c>litert_lm_engine_create</c>
-    /// fail with "Audio backend constraint mismatch. Model requires one of [cpu]" even when
-    /// <see cref="Backend"/> is GPU — on any platform, not a win-x64 quirk. Use
+    /// <para>Leave this <c>null</c> on a text-only model. With a backend set,
+    /// <see cref="LiteRtEngine.CreateConversation"/> fails with <c>NOT_FOUND</c> ("tf_lite_audio_encoder_hw not
+    /// found in the model"), measured on LiteRT-LM v0.20.0 with Phi-4-mini-instruct (win-x64, CPU).</para>
+    /// <para>A model may constrain which backend its audio encoder accepts. The Gemma 4 files published
+    /// until December 13, 2026 require <b>CPU</b> for audio: passing <see cref="LiteRtBackend.Gpu"/> makes
+    /// <c>litert_lm_engine_create</c> fail with "Audio backend constraint mismatch. Model requires one of
+    /// [cpu]" even when <see cref="Backend"/> is GPU — on any platform, not a win-x64 quirk. Use
     /// <see cref="LiteRtBackend.Cpu"/> for such models; the vision encoder has no such constraint and
-    /// runs on GPU. Maps to the <c>audio_backend_str</c> parameter of the C API
-    /// <c>engine_settings_create</c>.
+    /// runs on GPU. The gemma-4 E2B file rebuilt on December 14, 2026 declares CPU and GPU for audio, and an
+    /// engine with audio on the GPU loaded and took in an audio clip (LiteRT-LM v0.20.1; win-x64, and osx-arm64
+    /// on Metal in the repository's CI).
+    /// <see cref="LiteRtModelInfo.SupportedBackends"/> shows what a file declares. Maps to the <c>audio_backend_str</c> parameter of the C API
+    /// <c>engine_settings_create</c>.</para>
     /// </remarks>
     public LiteRtBackend? AudioBackend { get; init; }
 
@@ -51,35 +67,52 @@ public sealed record LiteRtEngineOptions
     /// <remarks>
     /// This is the hard ceiling for a conversation's KV cache. Size it for the longest exchange you
     /// expect — the system prompt, any restored <see cref="LiteRtConversationOptions.History"/>, and each
-    /// user turn and reply all count against it and accumulate. As the running total
-    /// (<see cref="LiteRtConversation.TokenCount"/>) nears the limit, generation degrades, so manage the
-    /// conversation before then: trim history, cap replies with
+    /// user turn and reply all count against it and accumulate. When the running total
+    /// (<see cref="LiteRtConversation.TokenCount"/>) reaches the limit, the reply stops there and later sends
+    /// fail (see below), so manage the conversation before then: trim history, cap replies with
     /// <see cref="LiteRtConversationOptions.MaxOutputTokens"/>, or start a fresh conversation. A larger
     /// window costs more memory and a slower prefill, so prefer the smallest that fits your use case. For
     /// <b>multimodal</b> input leave room for the media on top of the text — an image expands to roughly
     /// 256 vision tokens — for which 4096 is a comfortable starting point.
-    /// <para><b>Setting this also arms the binding's KV overflow guard.</b> The native runtime does not
-    /// police the limit: a send that grows past it writes beyond the allocated cache and corrupts native
-    /// memory (typically a deferred <c>0xC0000005</c> process crash on a later call). With an explicit
+    /// <para><b>Setting this also arms the binding's KV overflow guard.</b> Without it, the runtime stops a
+    /// reply at the limit and, when the context stays full, rejects later sends; a send whose prefill does not
+    /// fit, or lands in the last free entries, leaves the conversation failing every later send. The process
+    /// did not crash (measured on LiteRT-LM v0.20.0 with gemma-4 E2B on win-x64, CPU and GPU). With an explicit
     /// value here, the send methods instead clamp each reply to the remaining context and throw
     /// <see cref="LiteRtContextOverflowException"/> when the conversation is full. <b>The clamp cannot
     /// cover sends whose prefill cost is unmeasurable managed-side</b> — media attachments and
     /// <c>SendRaw</c>'s per-send <c>extraContext</c> get only the conversation-full check, so keep extra
-    /// headroom under the limit on those paths (an image is roughly 256 tokens). With 0 the effective
-    /// limit is internal to the engine (the C API exposes no getter), so the guard stays off.</para>
-    /// <para><b>Keep the value at or below the model's built-in context length.</b> The native loader
-    /// sizes the KV cache from this hint only when it is smaller than the model's own maximum; a value
-    /// at or above it silently falls back to the model's default sizing, leaving the real cache SMALLER
-    /// than this property claims — and the overflow guard, calibrated against this value, would then
-    /// stop policing before the actual edge. Values below the model's minimum prefill work group
-    /// (~128) are unusable outright: every send is rejected.</para>
+    /// headroom under the limit on those paths (an image is roughly 256 tokens). With 0 the engine uses its
+    /// own default limit and the guard stays off: the binding does not read that default (the C API reports
+    /// it only in the benchmark info of an engine in benchmark mode).</para>
+    /// <para><b>A large value can be capped by the runtime.</b> The guard is calibrated against the value set
+    /// here, so where the runtime caps it, the guard does not protect the conversation: a send that does not
+    /// fit reaches the runtime, which rejects it with <c>RESOURCE_EXHAUSTED</c>, and the conversation then
+    /// fails every later send. Measured on LiteRT-LM v0.20.0 with gemma-4 E2B (win-x64, CPU):</para>
+    /// <list type="bullet">
+    /// <item><description>No value: the limit was 4,096 tokens.</description></item>
+    /// <item><description>20,000: used as set.</description></item>
+    /// <item><description>40,000: capped at 32,000.</description></item>
+    /// </list>
     /// <para><b>Keep the value at or above the model's largest prefill signature</b> (1024 for the
-    /// published gemma conversions). The native loader accepts a smaller limit, but a send whose prefill
-    /// spans more than the smallest work group then fails inside the native graph (v0.18.0 reports
-    /// "Failed to invoke the compiled model Failed to allocate tensors") instead of cleanly. The C API
-    /// exposes no way to query the signatures, so the binding cannot validate this up front; when a send
-    /// fails that way on an engine loaded with a limit below 1024, the exception names this as the likely
-    /// cause.</para>
+    /// published gemma conversions). The native loader accepts some smaller limits, and what then fails
+    /// depends on the value and the backend. Measured on LiteRT-LM v0.20.0 with gemma-4 E2B (win-x64):</para>
+    /// <list type="bullet">
+    /// <item><description>100: engine creation fails on CPU; on GPU the engine loads and every send
+    /// fails.</description></item>
+    /// <item><description>512: on CPU the engine loads and every text send fails with "Failed to allocate
+    /// tensors"; on GPU a 427-token first message was accepted.</description></item>
+    /// <item><description>256 and 384 on CPU, with <see cref="VisionBackend"/> set to CPU and the cache
+    /// disabled: engine creation fails with "Failed to allocate tensors".</description></item>
+    /// <item><description>1000: a 707-token message was accepted on CPU and GPU. A 987-token message was
+    /// rejected by the guard with <see cref="LiteRtContextOverflowException"/> before it reached the
+    /// runtime.</description></item>
+    /// </list>
+    /// <para>When a send fails with "Failed to allocate tensors" on an engine loaded with a limit below 1024,
+    /// the exception names the small limit as the likely cause. The C API exposes no way to query the
+    /// signatures, so the binding cannot validate the value up front. In the cases above, every failure raised
+    /// an exception; no blocking send returned an empty reply. Other values below 1024 were not
+    /// measured.</para>
     /// </remarks>
     public int MaxNumTokens { get; init; }
 
@@ -119,7 +152,7 @@ public sealed record LiteRtEngineOptions
     /// E-series). It applies only when <see cref="VisionBackend"/> is set and the model declares a per-image
     /// token count. A cap above the model's largest signature (280 on the Gemma 4 E-series) fails
     /// <see cref="LiteRtEngine.Load"/> with <see cref="LiteRtStatusCode.InvalidArgument"/>. Maps to
-    /// <c>engine_settings_set_max_vision_tokens_per_image</c> (native LiteRT-LM v0.18.0+).
+    /// <c>engine_settings_set_max_vision_tokens_per_image</c>.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is zero or negative.</exception>
     public int? MaxVisionTokensPerImage
@@ -140,37 +173,155 @@ public sealed record LiteRtEngineOptions
     /// <see cref="LiteRtCache.Directory"/> for an explicit path.
     /// </summary>
     /// <remarks>
-    /// The cache files are named after the model file (its name, modification time and size), not after
-    /// the native runtime version. A newer runtime detects a GPU cache written by an older one and
-    /// rebuilds it on the first load, which makes that load slower once. A <see cref="LiteRtCache.Directory"/>
+    /// <para>
+    /// The cache files are named after the model file (its name, modification time and size), not after the
+    /// native runtime version, so LiteRT-LM v0.18.0 and v0.20.0 give them the same names. A model file loaded
+    /// under a new name in a new process gets a new cache file, and the old one stays on disk. When v0.20.0
+    /// loads a cache that v0.18.0 wrote, or the reverse, the runtime rewrites the files once, on CPU and GPU.
+    /// On GPU, the program cache file grows instead of being replaced. Measured on win-x64 with Qwen3-0.6B.
+    /// </para>
+    /// <para>
+    /// Within one process, the cache key of a path is fixed at its first load: after the file at that path
+    /// was replaced, an embedding engine in the same process returned stale results (LiteRT-LM v0.20.0,
+    /// win-x64, CPU, EmbeddingGemma 2).
+    /// </para>
+    /// <para>
+    /// A <see cref="LiteRtCache.Directory"/>
     /// must exist: the runtime does not create it, and since native v0.18.0 <see cref="LiteRtEngine.Load"/>
     /// fails with <see cref="LiteRtStatusCode.InvalidArgument"/> when it is missing.
+    /// </para>
     /// </remarks>
     public LiteRtCache Cache { get; init; }
 
     /// <summary>
-    /// Enable speculative decoding: the model drafts several tokens ahead with a small
-    /// Multi-Token-Prediction (MTP) drafter and the main model verifies them in one step. It pays off
-    /// only where verification is cheap relative to the drafter (memory-bound accelerators, high
-    /// acceptance); measure it before turning it on.
+    /// Allow this engine to stay alive next to other chat engines in the process. Default <c>false</c>:
+    /// <see cref="LiteRtEngine.Load"/> throws <see cref="System.InvalidOperationException"/> while another chat
+    /// engine is alive. A <see cref="LiteRtEmbeddingEngine"/> never counts.
     /// </summary>
     /// <remarks>
-    /// Requires a <c>.litertlm</c> that ships an MTP drafter (e.g. the Gemma 4 E2B/E4B/12B builds;
-    /// <see cref="LiteRtModelInfo.SupportsSpeculativeDecoding"/> tells before loading). On a model without
-    /// one, engine creation fails with <see cref="LiteRtException"/> (Ministral 3 reports NOT_FOUND
-    /// "tf_lite_mtp_drafter not found in the model"). The setting is fixed at engine creation;
-    /// <see cref="LiteRtConversationOptions.EnableSpeculativeDecoding"/> overrides it per conversation
-    /// (native v0.18.0+). Pair with <see cref="EnableBenchmark"/> to measure the effect (see
-    /// <see cref="LiteRtConversation.GetBenchmarkInfo"/>).
     /// <para>
-    /// Measured with gemma-4-E2B on LiteRT-LM v0.18.0 (see <c>docs/speculative-decoding.md</c>): it
+    /// Set it on every engine that should coexist: a load next to live engines succeeds only when the engine
+    /// being loaded and every live engine opted in. A component that loads an engine without this setting
+    /// therefore keeps the one-engine guarantee it was written for. <see cref="LiteRtEngine.LiveEngineCount"/>
+    /// reports how many chat engines are alive.
+    /// </para>
+    /// <para>
+    /// Measured on LiteRT-LM v0.18.0 with gemma-4 E2B and E4B on win-x64 (CPU with up to four engines, GPU
+    /// with up to three) and linux-x64 (CPU, up to four): the engines load, generate at the same time and
+    /// dispose in any order, with replies byte-identical to a single engine. That includes engines loaded
+    /// concurrently from two threads (with the compiled-model cache already warm), mixed CPU and GPU engines, a
+    /// vision engine next to a text engine, and speculative decoding. With LiteRT-LM v0.20.0 on win-x64
+    /// (gemma-4 E2B), each of these layouts also gave replies identical to a single engine. On the Android
+    /// x86_64 emulator (API 35, CPU, gemma-4 E2B, LiteRT-LM v0.20.0) three engines stayed loaded at once and
+    /// each replied in turn. Physical Android devices, Apple platforms and linux-arm64 were not measured.
+    /// </para>
+    /// <para>
+    /// Engines run in parallel only on a desktop CPU. On a GPU, and on the Android emulator, a second engine
+    /// adds no throughput: two replies generated at the same time take longer than one after the other
+    /// (measured with LiteRT-LM v0.18.0).
+    /// </para>
+    /// <para>
+    /// Each engine holds its own memory. Check free memory (on Windows, the commit limit) before loading
+    /// another engine. The table lists the measured figures; memory with several engines generating at the
+    /// same time was not measured.
+    /// </para>
+    /// <list type="table">
+    /// <listheader><term>Measurement</term><description>Memory</description></listheader>
+    /// <item><term>gemma-4 E2B engine on Windows, right after loading (LiteRT-LM v0.20.0, Float32; GPU on an
+    /// RTX 3080)</term>
+    /// <description>Committed (private) memory: about 2.3 GB on CPU and about 4.1 GB on GPU.</description></item>
+    /// <item><term>CPU engine on Windows, right after loading (measured with LiteRT-LM v0.18.0)</term>
+    /// <description>The working set grows by about 0.35 GB, because the weights are
+    /// memory-mapped.</description></item>
+    /// <item><term>Extra CPU engine on linux-x64 (measured with LiteRT-LM v0.18.0)</term>
+    /// <description>0.2 to 0.4 GB each.</description></item>
+    /// <item><term>One engine alone on win-x64, after one short reply (measured with LiteRT-LM
+    /// v0.18.0)</term>
+    /// <description>1.3 GB.</description></item>
+    /// <item><term>Android x86_64 emulator (gemma-4 E2B, CPU, LiteRT-LM v0.20.0)</term>
+    /// <description>Each extra engine added 252 to 257 MiB of proportional memory (PSS); one engine reached
+    /// 1,402 to 1,403 MiB resident (RSS) after one reply.</description></item>
+    /// <item><term>Ten load and dispose cycles next to a live engine on win-x64 (measured with LiteRT-LM
+    /// v0.18.0)</term>
+    /// <description>Private memory ended about 90 MB higher on CPU and 215 to 250 MB higher on GPU, moving in
+    /// both directions, so this does not show steady growth.</description></item>
+    /// </list>
+    /// <para>
+    /// With LiteRT-LM v0.20.0 (win-x64, RTX 3080), none of 12 full GPU test runs that load and dispose many
+    /// engines in one process ended with the process exiting without an error. With LiteRT-LM v0.18.0 on
+    /// win-x64 GPU, such runs ended that way a few times.
+    /// </para>
+    /// <para>
+    /// The one-engine rule was added in an earlier release built on self-built LiteRT-LM v0.13.1 libraries,
+    /// after a second live engine was reported to hang in the native layer. That hang was never reproduced, and
+    /// the official libraries this package ships showed none in the measurements above, which is why the rule
+    /// can be lifted per engine.
+    /// </para>
+    /// </remarks>
+    public bool AllowMultipleEngines { get; init; }
+
+    /// <summary>
+    /// Deprecated: use <see cref="SpeculativeDecoding"/> with
+    /// <see cref="LiteRtSpeculativeDecodingMode.On"/>. Turns speculative decoding on for the engine.
+    /// </summary>
+    /// <remarks>
+    /// <c>true</c> is the same as <see cref="LiteRtSpeculativeDecodingMode.On"/> in
+    /// <see cref="SpeculativeDecoding"/>, and <c>false</c> (default) says nothing. Setting both is allowed when
+    /// they agree that speculation is on, and then the mode of <see cref="SpeculativeDecoding"/> applies (so
+    /// <c>true</c> with <see cref="LiteRtSpeculativeDecodingMode.Adaptive"/> is adaptive); <c>true</c> with
+    /// <see cref="LiteRtSpeculativeDecodingMode.Off"/> makes <see cref="LiteRtEngine.Load(LiteRtEngineOptions)"/>
+    /// throw <see cref="ArgumentException"/>. This property will be removed in a later release.
+    /// </remarks>
+    [Obsolete("Use SpeculativeDecoding with Mode = LiteRtSpeculativeDecodingMode.On instead. EnableSpeculativeDecoding will be removed in a later release.")]
+    public bool EnableSpeculativeDecoding { get; init; }
+
+    /// <summary>
+    /// Speculative decoding for the engine: the model drafts several tokens ahead with a small
+    /// Multi-Token-Prediction (MTP) drafter and the main model verifies them in one step. Sets the mode (off,
+    /// on or adaptive) and the lenience factor. <c>null</c> (default) keeps the runtime defaults: off, with
+    /// lenience 0.
+    /// </summary>
+    /// <remarks>
+    /// <para>Speculative decoding pays off only where verification is cheap relative to the drafter
+    /// (memory-bound accelerators, high acceptance); measure it before turning it on. Pair it with
+    /// <see cref="EnableBenchmark"/> to measure the effect (see
+    /// <see cref="LiteRtConversation.GetBenchmarkInfo"/>).</para>
+    /// <para><see cref="LiteRtSpeculativeDecodingMode.On"/> and
+    /// <see cref="LiteRtSpeculativeDecodingMode.Adaptive"/> require a <c>.litertlm</c> that ships an MTP drafter
+    /// (e.g. the Gemma 4 E2B/E4B/12B builds; <see cref="LiteRtModelInfo.SupportsSpeculativeDecoding"/> tells
+    /// before loading). On a model without one, engine creation fails with <see cref="LiteRtException"/>
+    /// (Ministral 3 reports NOT_FOUND "tf_lite_mtp_drafter not found in the model"). The setting is fixed at
+    /// engine creation; <see cref="LiteRtConversationOptions.SpeculativeDecoding"/> overrides each field per
+    /// conversation.</para>
+    /// <para>Measured on LiteRT-LM v0.20.1 with gemma-4 E2B on win-x64, one prompt, replies of 64 to 98 tokens:
+    /// on the CPU, plain decoding ran at 27 to 28 tokens per second, On at 20 to 22, Adaptive at 23 to 25, On with
+    /// lenience 0.5 at 30 to 32 and On with lenience 1 at 47 to 50; on the GPU (RTX 3080), plain at 137 to 140,
+    /// On at 118 to 123, Adaptive at 123 to 134, lenience 0.5 at 154 to 165 and lenience 1 at 250 to 257 (sends
+    /// after an engine's first one and after the one that loads the drafter). A lenience above 0 changed the
+    /// reply in every case, with the argmax sampler too. See
+    /// <c>docs/speculative-decoding.md</c>.</para>
+    /// <para>
+    /// Measured with gemma-4-E2B on LiteRT-LM v0.18.0 (see <c>docs/speculative-decoding.md</c>): mode On
     /// slows decoding down on desktop <b>CPU</b> (0.78×) and on the desktop <b>WebGPU</b> GPU backend
     /// (0.52× on an RTX 3080 with the default float32 activations), with the default disk cache in both
     /// cases. On an Adreno 650 phone GPU it made no difference (measured in June 2026 on LiteRT-LM
     /// v0.13.1).
     /// </para>
+    /// <para>
+    /// Sampling with speculative decoding in mode On with lenience 0, measured on LiteRT-LM v0.20.0 with gemma-4
+    /// E2B on win-x64:
+    /// </para>
+    /// <list type="bullet">
+    /// <item><description>CPU (turned on per conversation): a sampled reply follows the conversation's seed
+    /// (seeds 7, 8 and 9 give three different replies), and an argmax reply equals the plain argmax reply. For
+    /// one seed, the sampled speculative reply differs from the plain one.</description></item>
+    /// <item><description>GPU (Float32): sampled replies also follow the seed. Seeds 7, 8 and 9 give three
+    /// replies, and the same three in each of two processes. An argmax reply with speculative decoding on
+    /// differs from the argmax reply with it off on the same engine, in 2 of 2 processes.</description></item>
+    /// </list>
+    /// <para>Maps to the C API <c>engine_settings_set_speculative_decoding_config</c>.</para>
     /// </remarks>
-    public bool EnableSpeculativeDecoding { get; init; }
+    public LiteRtSpeculativeDecodingOptions? SpeculativeDecoding { get; init; }
 
     /// <summary>
     /// Enable benchmark instrumentation so <see cref="LiteRtConversation.GetBenchmarkInfo"/>
@@ -191,20 +342,21 @@ public sealed record LiteRtEngineOptions
 
     /// <summary>
     /// Activation tensor precision. Defaults to <see cref="LiteRtActivationDataType.Float32"/>.
-    /// <b>Only the GPU backend honors this, and only as F32 vs F16</b>; on CPU it is a <b>no-op</b>.
+    /// <b>Only the GPU backend honors this</b>; on CPU it is a <b>no-op</b>.
     /// </summary>
     /// <remarks>
     /// The runtime's own GPU default for the text executor is F16, which corrupts structured output
     /// (digits, dates, JSON) on the GPUs we measured, with no speed gain on a desktop GPU: gemma-4-E2B on an
-    /// RTX 3080 decodes 113 tok/s with F16 and 117 with F32, and F32 commits about 0.3 to 0.6 GB more. So
-    /// the binding asks for F32. Set <see cref="LiteRtActivationDataType.Float16"/> to trade precision for
-    /// activation memory (for example on a mobile GPU, after checking your outputs), or <c>null</c> to let
+    /// RTX 3080 decodes 113 tok/s with F16 and 117 with F32, and F32 commits about 0.3 to 0.6 GB more
+    /// (measured with LiteRT-LM v0.18.0). So the binding asks for F32. Set
+    /// <see cref="LiteRtActivationDataType.Float16"/> to trade precision for activation memory (for example on
+    /// a mobile GPU, after checking your outputs), or <c>null</c> to let
     /// the runtime choose: the precision the model file declares for its text model (F16 for the Gemma 4
     /// E-series), else F16 on GPU. The setting reaches the text executor only: the vision and audio encoders
     /// run at the precision the model file declares for them (F16 for the Gemma 4 E-series vision encoder),
     /// else F32. <see cref="LiteRtActivationDataType.Int16"/> and
-    /// <see cref="LiteRtActivationDataType.Int8"/> are accepted by the native API but not distinctly
-    /// implemented by the shipped executors (folded to F16 on GPU). Maps to
+    /// <see cref="LiteRtActivationDataType.Int8"/> are accepted, but on GPU both produced unusable text;
+    /// on CPU, Int8 gave the same replies as F16 and F32 (LiteRT-LM v0.20.0, gemma-4 E2B, win-x64). Maps to
     /// <c>engine_settings_set_activation_data_type</c>. See <c>docs/engine-tuning.md</c>.
     /// </remarks>
     public LiteRtActivationDataType? ActivationDataType { get; init; } = LiteRtActivationDataType.Float32;
@@ -292,12 +444,11 @@ public sealed record LiteRtEngineOptions
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The adapter applies to the whole engine, not to one conversation (LiteRT-LM v0.18.0, measured on
-    /// CPU with upstream's LoRA test bundle): after a conversation with
-    /// <see cref="LiteRtConversationOptions.LoraPath"/> has generated, conversations without an adapter on
-    /// the same engine generate with it too, and while a conversation with an adapter exists, a send on one
-    /// without it fails with <see cref="LiteRtStatusCode.Internal"/>. Use one adapter per engine, and reload
-    /// the engine to switch adapters or to return to the base model.
+    /// The adapter applies to the conversation that sets <see cref="LiteRtConversationOptions.LoraPath"/> only
+    /// (LiteRT-LM v0.20.0, measured on CPU with upstream's LoRA test bundle): after it has generated, a
+    /// conversation without an adapter on the same engine generates the base model's text, and while it exists, a
+    /// conversation without an adapter still answers, blocking or streamed. LiteRT-LM v0.18.0 applied the adapter
+    /// to the whole engine instead.
     /// </para>
     /// <para>
     /// The published Gemma 4 bundles carry no LoRA slots (google-ai-edge/LiteRT-LM#3173): an adapter is
@@ -383,7 +534,7 @@ public sealed record LiteRtEngineOptions
     /// <summary>
     /// Decode steps the GPU runs between host syncs. <c>null</c> (default) = engine default. Only
     /// honored by the Artisan GPU backend (the mobile GPU stack); the desktop WebGPU backend ignores
-    /// it. Requires native LiteRT-LM v0.15.0+.
+    /// it.
     /// </summary>
     /// <remarks>Maps to <c>engine_settings_set_gpu_decode_steps_per_sync</c>. Larger values reduce
     /// sync overhead but coarsen streaming/cancellation granularity.</remarks>
@@ -402,20 +553,19 @@ public sealed record LiteRtEngineOptions
     /// <summary>
     /// Whether engine load blocks until GPU weight uploads complete. <c>null</c> (default) = engine
     /// default. Only honored by the Artisan GPU backend; the desktop WebGPU backend ignores it.
-    /// Requires native LiteRT-LM v0.15.0+.
     /// </summary>
     /// <remarks>Maps to <c>engine_settings_set_gpu_wait_for_weight_uploads</c>.</remarks>
     public bool? GpuWaitForWeightUploads { get; init; }
 
     /// <summary>
     /// Lets the experimental YNNPACK delegate take the CPU operations it supports before XNNPACK.
-    /// <c>null</c> (default) = engine default (off). CPU backend, linux-arm64 only. Requires native
-    /// LiteRT-LM v0.16.0+.
+    /// <c>null</c> (default) = engine default (off). CPU backend, linux-arm64 only.
     /// </summary>
     /// <remarks>
     /// Maps to <c>engine_settings_set_enable_ynnpack</c>. Of the official libraries, only linux-arm64 carries
     /// the YNNPACK kernels. Elsewhere, <c>true</c> makes <see cref="LiteRtEngine.Load"/> fail with
-    /// <see cref="LiteRtStatusCode.Unimplemented"/> (native v0.18.0; v0.16.0 ignored the flag). Measure any
+    /// <see cref="LiteRtStatusCode.Unimplemented"/> (native v0.18.0, and v0.20.0 measured on win-x64 CPU with gemma-4 E2B; v0.16.0
+    /// ignored the flag). Measure any
     /// speed-up on the target device rather than assume one.
     /// </remarks>
     public bool? EnableYnnpack { get; init; }
@@ -425,7 +575,7 @@ public sealed record LiteRtEngineOptions
     /// actually need, instead of allocating the full context length — lower memory for long
     /// contexts, at the cost of instant rewinding. <c>null</c> (default) = off. Backend-agnostic in
     /// interface but currently only the Artisan GPU backend implements it; unsupported
-    /// models/backends log a native warning and ignore it. Requires native LiteRT-LM v0.15.0+.
+    /// models/backends log a native warning and ignore it.
     /// </summary>
     /// <remarks>Maps to <c>engine_settings_set_use_ringbuffers_local_attention</c> (the knob the JS
     /// API exposes as <c>use_autosized_ringbuffers</c>).</remarks>
@@ -437,9 +587,9 @@ public sealed record LiteRtEngineOptions
     /// overhead. <c>null</c> (default) leaves the engine default. Apple platforms with the Metal GPU
     /// backend only; other platforms and backends ignore it.
     /// </summary>
-    /// <remarks>Maps to <c>engine_settings_set_gpu_enable_metal_residency_set</c> (native LiteRT-LM
-    /// v0.18.0+). The desktop macOS GPU backend runs on WebGPU over Metal; measure the effect on the
-    /// target device rather than assume one.</remarks>
+    /// <remarks>Maps to <c>engine_settings_set_gpu_enable_metal_residency_set</c>. The desktop macOS GPU
+    /// backend runs on WebGPU over Metal; measure the effect on the target device rather than assume
+    /// one.</remarks>
     public bool? EnableMetalResidencySet { get; init; }
 
     private static void ValidateRanks(IReadOnlyList<int>? ranks)
@@ -455,8 +605,8 @@ public sealed record LiteRtEngineOptions
 
 /// <summary>
 /// Activation tensor precision for <see cref="LiteRtEngineOptions.ActivationDataType"/>, mirroring
-/// upstream's <c>ActivationDataType</c> enum. Only <see cref="Float32"/> and <see cref="Float16"/> are
-/// distinctly honored, and only on the GPU backend (see
+/// upstream's <c>ActivationDataType</c> enum. Only the GPU backend honors it, and only <see cref="Float32"/>
+/// and <see cref="Float16"/> gave usable text there (see
 /// <see cref="LiteRtEngineOptions.ActivationDataType"/>).
 /// </summary>
 public enum LiteRtActivationDataType
@@ -468,12 +618,12 @@ public enum LiteRtActivationDataType
     /// default for the text executor; see <see cref="LiteRtEngineOptions.ActivationDataType"/>.</summary>
     Float16 = 1,
 
-    /// <summary>16-bit integer — present for parity with the native enum, but not distinctly implemented
-    /// by the shipped executors (folded to F16 on GPU, ignored on CPU).</summary>
+    /// <summary>16-bit integer — present for parity with the native enum. On GPU it produced unusable text
+    /// (LiteRT-LM v0.20.0, gemma-4 E2B, win-x64).</summary>
     Int16 = 2,
 
-    /// <summary>8-bit integer — present for parity with the native enum, but not distinctly implemented
-    /// by the shipped executors (folded to F16 on GPU, ignored on CPU).</summary>
+    /// <summary>8-bit integer — present for parity with the native enum. On GPU it produced unusable text,
+    /// and on CPU it had no effect (LiteRT-LM v0.20.0, gemma-4 E2B, win-x64).</summary>
     Int8 = 3,
 }
 
@@ -488,6 +638,13 @@ public sealed record LiteRtConversationOptions
     public string? SystemMessage { get; init; }
 
     /// <summary>Optional sampler parameters. Null = engine default.</summary>
+    /// <remarks>
+    /// Each explicit strategy works as named on the CPU and GPU backends: <see cref="LiteRtSamplerType.Greedy"/>
+    /// decodes argmax and <see cref="LiteRtSamplerType.TopK"/> samples among the top-k tokens. Each
+    /// conversation's parameters take effect, also on an engine where other
+    /// conversations already generated. <see cref="LiteRtSamplerParams"/> lists what was measured, also with
+    /// speculative decoding.
+    /// </remarks>
     public LiteRtSamplerParams? Sampler { get; init; }
 
     /// <summary>Maximum output tokens per response. 0 = engine default.</summary>
@@ -497,9 +654,9 @@ public sealed record LiteRtConversationOptions
     public IReadOnlyList<LiteRtTool>? Tools { get; init; }
 
     /// <summary>
-    /// Conversation history to restore (or a few-shot preface) — the prior turns are re-prefilled into
-    /// the KV cache when the conversation is created, so the model continues as if they had just
-    /// happened. Build the list with <see cref="LiteRtMessage"/> factories and capture assistant turns
+    /// Conversation history to restore (or a few-shot preface) — the prior turns are prefilled into the
+    /// KV cache by the conversation's first send (creating the conversation prefills nothing), so the model
+    /// continues as if they had just happened. Build the list with <see cref="LiteRtMessage"/> factories and capture assistant turns
     /// with <see cref="LiteRtResponse.ToMessage"/>; persist and reload via
     /// <see cref="LiteRtMessage.Serialize"/> / <see cref="LiteRtMessage.Deserialize"/>.
     /// </summary>
@@ -528,8 +685,8 @@ public sealed record LiteRtConversationOptions
     /// <see cref="Tools"/> are set so tool-call arguments parse reliably.
     /// </summary>
     /// <remarks>
-    /// Supported on every platform with the official LiteRT-LM v0.16.0 prebuilts, whose constraint
-    /// provider is embedded in the native library. Releases before 1.2.0 threw
+    /// The official LiteRT-LM prebuilts embed the constraint provider in the native library (from v0.16.0;
+    /// tool calls with it measured on LiteRT-LM v0.20.0, gemma-4 E2B, win-x64, CPU and GPU). Releases before 1.2.0 threw
     /// <see cref="PlatformNotSupportedException"/> on linux-x64, where the separately shipped
     /// provider crashed the process (google-ai-edge/LiteRT-LM#2149); that guard is gone. Tools also
     /// work with this left <c>false</c>; arguments are then not grammar-constrained.
@@ -544,9 +701,15 @@ public sealed record LiteRtConversationOptions
     /// <remarks>
     /// This is the canonical use of extra context for the Gemma reasoning builds: the chat
     /// template branches on <c>{% if enable_thinking %}</c>. On a model whose template does not
-    /// reference the key it is a harmless no-op. Pair with <see cref="FilterThinkingFromKvCache"/>
-    /// to keep the (often long) reasoning out of the KV cache on later turns. When both this and
-    /// <see cref="ExtraContext"/> set <c>enable_thinking</c>, this flag wins.
+    /// reference the key it is a harmless no-op. The runtime keeps the (often long) reasoning out of the KV
+    /// cache on later turns by default (<see cref="KeepThinkingInContext"/> keeps it in; see
+    /// <see cref="FilterThinkingFromKvCache"/>, which also says how that
+    /// removal behaves on a model with linear attention or a local attention window). When both this and
+    /// <see cref="ExtraContext"/> set <c>enable_thinking</c>, this flag wins. Gemma 4's template applies the
+    /// switch in the system turn, which the runtime prefills with the first send, so the mode of the first send
+    /// stays for the conversation (LiteRT-LM v0.20.0, gemma-4 E2B, CPU and GPU). Only a per-send
+    /// <see cref="LiteRtSendOptions.EnableThinking"/> <c>false</c> turns thinking off for a later send; see there for
+    /// the sends that were measured.
     /// </remarks>
     public bool? EnableThinking { get; init; }
 
@@ -564,8 +727,7 @@ public sealed record LiteRtConversationOptions
     /// <remarks>
     /// Unlike <see cref="MaxOutputTokens"/> — which caps the whole reply and starves the answer when
     /// thinking runs long — this bounds only the reasoning share. Maps to the C API thinking config
-    /// (<c>litert_lm_thinking_config_*</c>, native v0.15.0+; older binaries throw
-    /// <see cref="System.EntryPointNotFoundException"/> at conversation creation). The per-send
+    /// (<c>litert_lm_thinking_config_*</c>). The per-send
     /// <see cref="LiteRtSendOptions.ThinkingTokenBudget"/> overrides this for one send.
     /// </remarks>
     /// <exception cref="System.ArgumentOutOfRangeException">The value is negative and not -1.</exception>
@@ -585,7 +747,7 @@ public sealed record LiteRtConversationOptions
     /// <c>null</c> (default) = the template the model file (or engine) provides. For advanced use —
     /// a template that does not match what the model was trained on degrades output quality.
     /// </summary>
-    /// <remarks>Maps to the C API <c>conversation_config_set_prompt_template</c> (native v0.15.0+).
+    /// <remarks>Maps to the C API <c>conversation_config_set_prompt_template</c>.
     /// Inspect the result with <see cref="LiteRtConversation.RenderMessage"/> /
     /// <see cref="LiteRtConversation.RenderPreface"/> before relying on it.</remarks>
     public string? PromptTemplate { get; init; }
@@ -596,11 +758,15 @@ public sealed record LiteRtConversationOptions
     /// provider enforces during sampling. <c>null</c> (default) = no custom constraints.
     /// </summary>
     /// <remarks>
-    /// Mutually exclusive with <see cref="EnableConstrainedDecoding"/> (the tool-calling
-    /// constrained-decoding path) — the native runtime supports one per conversation, and
-    /// <see cref="LiteRtEngine.CreateConversation"/> throws <see cref="ArgumentException"/> when both
-    /// are set. Maps to the C API <c>conversation_config_set_constraint_provider</c> (native
-    /// v0.15.0+). The LlGuidance provider, like the tool-calling one, is embedded in the native library.
+    /// The binding does not combine it with <see cref="EnableConstrainedDecoding"/> (the tool-calling
+    /// constrained-decoding path): <see cref="LiteRtEngine.CreateConversation"/> throws
+    /// <see cref="ArgumentException"/> when both are set. The runtime itself accepted both on one
+    /// conversation (LiteRT-LM v0.20.0, gemma-4 E2B, win-x64, CPU), but whether both took effect together was
+    /// not measured. A constrained send can keep a tool call from happening: on a conversation with
+    /// <see cref="Tools"/>, a send with a regex <see cref="LiteRtSendOptions.Constraint"/> returned text and no
+    /// tool call (one send measured; see that property). Maps to the C API
+    /// <c>conversation_config_set_constraint_provider</c>. The LlGuidance provider, like the tool-calling one,
+    /// is embedded in the native library.
     /// </remarks>
     public LiteRtConstraintProvider? ConstraintProvider { get; init; }
 
@@ -620,11 +786,38 @@ public sealed record LiteRtConversationOptions
 
     /// <summary>
     /// Drop channel content — in practice the thinking channel — from the KV cache, so a long
-    /// reasoning block does not eat into the context window on subsequent turns. Default
-    /// <c>false</c>. Only meaningful alongside <see cref="EnableThinking"/>.
+    /// reasoning block does not eat into the context window on subsequent turns. Only meaningful alongside
+    /// <see cref="EnableThinking"/>.
     /// </summary>
-    /// <remarks>Maps to the C API <c>conversation_config_set_filter_channel_content_from_kv_cache</c>.</remarks>
+    /// <remarks>The runtime already drops channel content when this is left <c>false</c>: the native default
+    /// is on, and the binding sends the setting only for <c>true</c>, so <c>false</c> does not turn the filter
+    /// off (LiteRT-LM v0.20.0; measured on CPU, gemma-4 E2B: the token count after a reply with thinking leaves
+    /// the thinking out with this unset). To turn the filter off, set <see cref="KeepThinkingInContext"/>.
+    /// In LiteRT-LM v0.20.0 the runtime removes a reply's reasoning from the
+    /// context with the same rewind as <see cref="LiteRtSession.RewindTo"/>, so the caveat there about models with
+    /// linear attention or a local attention window applies to a conversation with thinking on such a model too.
+    /// Maps to the C API <c>conversation_config_set_filter_channel_content_from_kv_cache</c>.</remarks>
     public bool FilterThinkingFromKvCache { get; init; }
+
+    /// <summary>
+    /// Keep channel content — in practice a reply's reasoning — in the context, so later turns are generated
+    /// with the reasoning of earlier replies in view. The default, <c>false</c>, leaves the runtime's filter on:
+    /// it removes the reasoning from the context when the reply ends. Only meaningful alongside
+    /// <see cref="EnableThinking"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>The reasoning then counts against the context like any other token: it stays in
+    /// <see cref="LiteRtConversation.TokenCount"/>, a <see cref="LiteRtConversation.Clone"/> carries it, and a
+    /// conversation reaches <see cref="LiteRtEngineOptions.MaxNumTokens"/> sooner. Measured on LiteRT-LM v0.20.1
+    /// with gemma-4 E2B on win-x64, CPU and GPU: after a reply of 316 tokens with reasoning to a 33-token
+    /// message, the count was 349 with this set and 57 without it, and a clone held the same count.</para>
+    /// <para>The runtime keeps the tokens; whether a later reply uses them is up to the model, and that was not
+    /// measured.</para>
+    /// <para>Setting this together with <see cref="FilterThinkingFromKvCache"/> makes
+    /// <see cref="LiteRtEngine.CreateConversation"/> throw <see cref="ArgumentException"/>. Maps to the C API
+    /// <c>conversation_config_set_filter_channel_content_from_kv_cache</c>, called with <c>false</c>.</para>
+    /// </remarks>
+    public bool KeepThinkingInContext { get; init; }
 
     /// <summary>
     /// Stream the raw text of a tool call <b>while the model is generating it</b>. Default <c>false</c>:
@@ -637,9 +830,8 @@ public sealed record LiteRtConversationOptions
     /// act on the final parsed chunk. Only meaningful when <see cref="Tools"/> are set.
     /// </summary>
     /// <remarks>
-    /// Maps to the C API <c>conversation_config_set_stream_tool_calls</c> (requires native LiteRT-LM
-    /// v0.14.0+; older binaries throw <see cref="System.EntryPointNotFoundException"/> at conversation
-    /// creation). The deltas do not affect the blocking <see cref="LiteRtConversation.Send(string)"/> path.
+    /// Maps to the C API <c>conversation_config_set_stream_tool_calls</c>. The deltas do not affect the
+    /// blocking <see cref="LiteRtConversation.Send(string)"/> path.
     /// </remarks>
     public bool StreamToolCalls { get; init; }
 
@@ -670,9 +862,9 @@ public sealed record LiteRtConversationOptions
     /// <remarks>
     /// The native side opens the file when the conversation is created, so a missing or unreadable path
     /// fails fast with <see cref="LiteRtException"/> at <see cref="LiteRtEngine.CreateConversation"/>,
-    /// not silently at first send. Despite the per-conversation setting, the runtime applies the adapter to
-    /// the whole engine: see <see cref="LiteRtEngineOptions.LoraRank"/> for what that means and for the
-    /// published Gemma 4 bundles, which accept an adapter without effect (google-ai-edge/LiteRT-LM#3173).
+    /// not silently at first send. The adapter applies to this conversation only: see
+    /// <see cref="LiteRtEngineOptions.LoraRank"/> for what was measured and for the published Gemma 4 bundles,
+    /// which accept an adapter without effect (google-ai-edge/LiteRT-LM#3173).
     /// Maps to the C API <c>session_config_set_lora_path</c>.
     /// </remarks>
     public string? LoraPath { get; init; }
@@ -687,19 +879,38 @@ public sealed record LiteRtConversationOptions
     public string? AudioLoraPath { get; init; }
 
     /// <summary>
-    /// Speculative decoding for this conversation, overriding
-    /// <see cref="LiteRtEngineOptions.EnableSpeculativeDecoding"/>. <c>null</c> (default) uses the engine
-    /// setting.
+    /// Deprecated: use <see cref="SpeculativeDecoding"/> with a
+    /// <see cref="LiteRtSpeculativeDecodingOptions.Mode"/>. Turns speculative decoding on or off for this
+    /// conversation. <c>null</c> (default) uses the engine setting.
     /// </summary>
     /// <remarks>
-    /// <c>true</c> on an engine loaded without speculative decoding makes the runtime load the model's
-    /// Multi-Token-Prediction (MTP) drafter lazily, on this conversation's first send, so you can enable it
-    /// only where it pays off. <c>false</c> turns it off for this conversation even when the engine enables
-    /// it. The runtime keeps a lazily loaded drafter on the engine and would use it for every later
-    /// conversation that leaves this unset, so from then on the binding passes the engine setting to those
-    /// conversations explicitly. Requires a model that ships an MTP drafter (such as the Gemma 4 E-series):
-    /// on a model without one, <c>true</c> makes the first send fail with <see cref="LiteRtException"/>.
-    /// Maps to the C API <c>session_config_set_enable_speculative_decoding</c> (native LiteRT-LM v0.18.0+).
+    /// <c>true</c> is the same as <see cref="LiteRtSpeculativeDecodingMode.On"/> in
+    /// <see cref="SpeculativeDecoding"/>, and <c>false</c> the same as
+    /// <see cref="LiteRtSpeculativeDecodingMode.Off"/>. Setting both is allowed when they agree on whether
+    /// speculation is on, and then the mode of <see cref="SpeculativeDecoding"/> applies; a contradiction makes
+    /// <see cref="LiteRtEngine.CreateConversation"/> throw <see cref="ArgumentException"/>. This property will
+    /// be removed in a later release.
     /// </remarks>
+    [Obsolete("Use SpeculativeDecoding with Mode = LiteRtSpeculativeDecodingMode.On or Off instead. EnableSpeculativeDecoding will be removed in a later release.")]
     public bool? EnableSpeculativeDecoding { get; init; }
+
+    /// <summary>
+    /// Speculative decoding settings for this conversation, overriding
+    /// <see cref="LiteRtEngineOptions.SpeculativeDecoding"/>. A field left <c>null</c> takes the engine's value,
+    /// so a conversation can change the lenience and keep the engine's mode, or the reverse. <c>null</c>
+    /// (default) changes nothing.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="LiteRtSpeculativeDecodingMode.On"/> or <see cref="LiteRtSpeculativeDecodingMode.Adaptive"/> on
+    /// an engine loaded without speculative decoding makes the runtime load the model's Multi-Token-Prediction
+    /// (MTP) drafter lazily, on this conversation's first send, so you can enable it only where it pays off.
+    /// <see cref="LiteRtSpeculativeDecodingMode.Off"/> turns it off for this conversation even when the engine
+    /// enables it. A <c>null</c> mode keeps the engine setting, also after another conversation on the engine
+    /// loaded the drafter with mode On (measured on LiteRT-LM v0.20.0, win-x64, CPU and GPU). Loading the
+    /// drafter requires a model that ships one (such as the Gemma 4 E-series): on a model without one, mode On
+    /// makes the first send fail with <see cref="LiteRtException"/>. With speculative decoding on, a sampled
+    /// reply follows the conversation's seed (see <see cref="LiteRtEngineOptions.SpeculativeDecoding"/>). Maps
+    /// to the C API <c>session_config_set_speculative_decoding_config</c>.
+    /// </remarks>
+    public LiteRtSpeculativeDecodingOptions? SpeculativeDecoding { get; init; }
 }

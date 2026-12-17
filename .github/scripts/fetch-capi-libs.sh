@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Lays out Google's official LiteRT-LM C API libraries under <dest>/lib/<platform>/, the layout of the
 # upstream litert_lm_c_api zip, from either source:
-#   zip   litert_lm_c_api-$CAPI_VERSION.zip, a release asset of $UPSTREAM_TAG, verified against the sha256
+#   zip   $CAPI_ZIP (litert_lm_c_api-<version>.zip), a release asset of $UPSTREAM_TAG, verified against the sha256
 #         digest GitHub records for it (fetch-upstream-asset.sh).
 #   pypi  the litert-lm-api wheels on PyPI. Each wheel is a ctypes wrapper around the same C API library
-#         (all 212 litert_lm_* functions of the v0.18.0 headers are exported), and each file is verified
-#         against the sha256 digest PyPI publishes for it. Upstream shipped the zip only with v0.16.0 and
-#         paused it while it renames functions (LiteRT-LM#3569); the wheels ship with every release.
+#         (it exports the litert_lm_* functions of the release's C API headers), and each file is verified
+#         against the sha256 digest PyPI publishes for it. Upstream shipped the zip with v0.16.0, paused it
+#         from v0.17.0 to v0.20.0 (LiteRT-LM#3569) and ships it again from v0.20.1; the wheels ship with
+#         every release that has libraries.
 # The packaging steps read the same paths whichever source filled them.
 #
 # Usage: fetch-capi-libs.sh <zip|pypi> <dest> <platform>...

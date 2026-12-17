@@ -62,9 +62,10 @@ public sealed class EngineService
 
             // Enable the image/audio encoders when the model is multimodal (the Gemma 4 E-series are);
             // null leaves the modality off (text-only models). Vision runs on the main backend (GPU
-            // works). Gemma 4's audio sub-model is CPU-constrained — the model declares "requires one of
-            // [cpu]", so audio=gpu fails engine creation on any platform (verified 2026-06-17) — so run
-            // audio on CPU whenever the main backend is GPU.
+            // works). The Gemma 4 files published until 2026-12-13 allow audio on CPU only — the model
+            // declares "requires one of [cpu]", so audio=gpu fails engine creation on any platform
+            // (verified 2026-06-17) — so run audio on CPU whenever the main backend is GPU. The files
+            // rebuilt on 2026-12-14 declare GPU too; CPU works with both.
             LiteRtBackend? visionBackend = model.SupportsVision ? LiteRtBackend.Parse(backend) : null;
             LiteRtBackend? audioBackend = model.SupportsAudio
                 ? LiteRtBackend.Parse(backend == "gpu" ? "cpu" : backend) : null;
@@ -78,7 +79,8 @@ public sealed class EngineService
                 VisionBackend = visionBackend,
                 AudioBackend = audioBackend,
                 MaxNumTokens = ContextTokens,
-                EnableSpeculativeDecoding = enableSpeculativeDecoding, // MTP drafter; measured slower on desktop
+                // MTP drafter; measured slower on desktop
+                SpeculativeDecoding = enableSpeculativeDecoding ? new() { Mode = LiteRtSpeculativeDecodingMode.On } : null,
                 EnableBenchmark = true,                                // gauge shows decode tok/s
                 // Default disk cache is safe with speculative decoding on GPU since LiteRT-LM
                 // v0.14.0 (the v0.13.1 shared weight-cache mmap failure, upstream #2572, is fixed
@@ -125,8 +127,9 @@ public sealed class EngineService
             SystemMessage = "You are a concise, helpful assistant.",
             Sampler = new LiteRtSamplerParams { Strategy = LiteRtSamplerType.TopP, TopK = 40, TopP = 0.95f, Temperature = 0.8f },
             EnableThinking = LoadedThinking,
-            // The chat reuses one conversation across turns, so drop the (long) reasoning from the
-            // KV cache or it eats the context window on later turns.
+            // The chat reuses one conversation across turns, so the (long) reasoning must stay out of
+            // the KV cache. The runtime already removes it by default (measured with LiteRT-LM v0.20.0
+            // on win-x64 CPU); setting the option is optional and makes that choice explicit.
             FilterThinkingFromKvCache = LoadedThinking,
         })
         ?? throw new InvalidOperationException("No model loaded.");

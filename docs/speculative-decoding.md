@@ -3,33 +3,35 @@
 Speculative decoding speeds up token generation by letting a small **Multi-Token-Prediction (MTP)
 drafter** — shipped *inside* the `.litertlm` file — propose several tokens ahead, which the main
 model then verifies in a single forward pass. When the drafter is accurate, many tokens are accepted
-per main-model step, so decode throughput goes up without changing the output distribution. On the
-hardware we measured it has not paid off yet: it slowed gemma-4-E2B down on desktop CPU and GPU (see
-[Measured results](#measured-results)).
+per main-model step, so decode throughput goes up. On the GPU backend the reply can also differ from the
+reply without the drafter (see the sampler note in
+[How effectiveness is measured](#how-effectiveness-is-measured)). On the hardware we measured it has not
+paid off yet: it slowed gemma-4-E2B down on desktop CPU and GPU (see [Measured results](#measured-results)).
 
-LiteRtLmSharp exposes it as an engine-level flag with a per-conversation override, plus the native
-**benchmark API** to measure the effect.
+LiteRtLmSharp exposes it as the `SpeculativeDecoding` option of the engine, with a per-conversation override,
+plus the native **benchmark API** to measure the effect. For the adaptive mode and the lenience factor, see
+[Modes and lenience](#modes-and-lenience). The on/off switch of earlier releases, `EnableSpeculativeDecoding`,
+is deprecated: see [Migrating from EnableSpeculativeDecoding](#migrating-from-enablespeculativedecoding).
 
 ## Requirements
 
 - A model that ships an MTP drafter. The **Gemma 4** builds (`gemma-4-E2B-it`, `E4B`, `12B`) do, and
-  `LiteRtModelInfo.SupportsSpeculativeDecoding` tells before loading. On a model without a drafter the
-  flag fails: engine creation throws `LiteRtException` (Ministral 3 reports `NOT_FOUND:
-  tf_lite_mtp_drafter not found in the model`), and a per-conversation `true` fails the first send.
-- The engine flag is fixed at engine creation. Since native v0.18.0 a conversation can override it:
-  `LiteRtConversationOptions.EnableSpeculativeDecoding = true` on an engine loaded without it makes the
-  runtime load the drafter lazily on that conversation's first send, and `false` turns it off for one
-  conversation of a speculative engine. The runtime keeps a lazily loaded drafter on the engine and would
-  use it for every later conversation that leaves the setting unset (on CPU those decoded at 0.80× of
-  the plain speed); the binding passes the engine setting to them explicitly, so unset keeps meaning the
-  engine setting.
-- ~~On the WebGPU GPU backend (desktop), disable the disk cache~~ — **fixed in LiteRT-LM v0.14.0**.
-  On v0.13.1 the drafter's shared weight-cache file failed to open ("Access denied") on Windows and
-  engine creation failed unless `Cache = LiteRtCache.Disabled` (upstream
-  [#2572](https://github.com/google-ai-edge/LiteRT-LM/issues/2572); full investigation in
-  [Root cause](#root-cause-the-disk-cache)). The fix is in the v0.14.0 tag and re-verified end to
-  end with our v0.14.0 natives (engine create + generate + cache readback across two loads, win-x64
-  WebGPU): the default disk cache is safe again, and warm loads benefit from it.
+  `LiteRtModelInfo.SupportsSpeculativeDecoding` tells before loading. On a model without a drafter,
+  turning speculative decoding on fails: engine creation throws `LiteRtException` (Ministral 3 reports
+  `NOT_FOUND: tf_lite_mtp_drafter not found in the model`), and a conversation that turns it on fails its
+  first send.
+- The engine setting is fixed at engine creation. A conversation can override it with
+  `LiteRtConversationOptions.SpeculativeDecoding`:
+  - Mode `On`, on an engine loaded without speculative decoding, makes the runtime load the drafter lazily
+    on that conversation's first send.
+  - Mode `Off` turns the drafter off for one conversation of a speculative engine.
+  - No mode (`null`) keeps the engine setting, also after another conversation loaded the drafter. The
+    binding sends no value for it. With LiteRT-LM v0.20.0 (win-x64, CPU and GPU), an unset conversation
+    decoded at the plain rate after another conversation had loaded the drafter.
+- The default disk cache works with speculative decoding on every backend we tested, including desktop
+  WebGPU, and warm loads benefit from it. LiteRT-LM v0.13.1 needed `Cache = LiteRtCache.Disabled` on
+  desktop WebGPU (upstream [#2572](https://github.com/google-ai-edge/LiteRT-LM/issues/2572), fixed in v0.14.0;
+  see [Root cause](#root-cause-the-disk-cache)).
 
 ## Using it
 
@@ -39,10 +41,8 @@ using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
     ModelPath = "gemma-4-E2B-it.litertlm",
     Backend = LiteRtBackend.Gpu,
     MaxNumTokens = 4096,
-    EnableSpeculativeDecoding = true,                 // MTP drafter
+    SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.On },   // MTP drafter
     EnableBenchmark = true,                           // so GetBenchmarkInfo() reports timings
-    // On LiteRT-LM v0.13.1 natives, speculative + WebGPU GPU also required
-    // Cache = LiteRtCache.Disabled (upstream #2572); fixed in v0.14.0.
 });
 
 using var chat = engine.CreateConversation();
@@ -51,14 +51,17 @@ chat.Send("Hello!");
 if (chat.GetBenchmarkInfo() is { NumDecodeTurns: > 0 } b)
     Console.WriteLine($"{b.LastDecodeTokensPerSecond:F1} tok/s decode · TTFT {b.TimeToFirstTokenSeconds:F2}s");
 
-// Native v0.18.0+: opt one conversation out of the engine setting (or in, on an engine loaded without it).
-using var plain = engine.CreateConversation(new LiteRtConversationOptions { EnableSpeculativeDecoding = false });
+// Opt one conversation out of the engine setting (or in, on an engine loaded without it).
+using var plain = engine.CreateConversation(new LiteRtConversationOptions
+{
+    SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Off },
+});
 ```
 
 `GetBenchmarkInfo()` works after both blocking (`Send`) and streaming
-(`SendStreamingAsync`) generation. It returns `null` when benchmarking was not enabled or no
-turn has completed yet; it throws `EntryPointNotFoundException` on native binaries that predate the
-benchmark API (the samples catch this and fall back to wall-clock timing).
+(`SendStreamingAsync`) generation. It returns `null` only when benchmarking was not enabled; before
+the first send it reports 0 prefill and 0 decode turns, which is why the snippet checks
+`NumDecodeTurns`.
 
 ### In the samples
 
@@ -69,9 +72,81 @@ benchmark API (the samples catch this and fall back to wall-clock timing).
   ```
 - **MAUI**: after picking the backend, a *Speculative decoding* prompt (shown only for MTP-capable
   models). The three tab headers show `· speculative on/off` and the gauge shows decode tok/s · TTFT.
+- **Cache**: both samples use the default disk cache, with speculative decoding on or off.
 
-(Until v0.14.0 both samples automatically set `Cache = LiteRtCache.Disabled` when speculative decoding
-was enabled on the GPU backend; with #2572 fixed they use the default disk cache everywhere.)
+## Modes and lenience
+
+`SpeculativeDecoding`, on `LiteRtEngineOptions` and on `LiteRtConversationOptions`, takes a
+`LiteRtSpeculativeDecodingOptions` with two settings:
+
+- `Mode`: `Off`, `On` (speculate on every decode step) or `Adaptive` (speculate only while the runtime
+  measures it to be faster than plain decoding).
+- `Lenience`: a factor from 0 to 1. With 0, the default, a drafted token is kept only when it passes the exact
+  acceptance test. With a value above 0, a drafted token that fails the test is still accepted with that
+  probability, and 1 accepts every drafted token. That trades quality for speed: the reply can differ from
+  what the model alone would produce. `Lenience` is experimental: see
+  [Experimental lenience](#experimental-lenience).
+
+```csharp
+using var engine = LiteRtEngine.Load(new LiteRtEngineOptions
+{
+    ModelPath = "gemma-4-E2B-it.litertlm",
+    SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Adaptive },
+});
+
+// One conversation trades quality for speed and keeps the engine's mode.
+#pragma warning disable LITERTLM004 // Lenience is experimental
+using var fast = engine.CreateConversation(new LiteRtConversationOptions
+{
+    SpeculativeDecoding = new() { Lenience = 0.5f },
+});
+#pragma warning restore LITERTLM004
+```
+
+A field left `null` on a conversation takes the engine's value, and a field left `null` on the engine takes
+the runtime default (`Off`, lenience 0).
+
+The following was measured with LiteRT-LM v0.20.1 and the gemma-4-E2B-it file rebuilt in December 2026, on
+win-x64, with one prompt and replies of 64 to 98 tokens. The speeds are decode tokens per second, without an
+engine's first send and without the send that loads the drafter, which are slower:
+
+| Setting | CPU | GPU (RTX 3080) | Reply |
+|---|---|---|---|
+| No speculative decoding | 27 to 28 | 137 to 140 | The reference |
+| `On` | 20 to 22 | 118 to 123 | CPU: the same with argmax. GPU: another reply (see [Measured results](#measured-results)) |
+| `Adaptive` | 23 to 25 | 123 to 134 | CPU: the same with argmax, and another sampled reply than `On` with the same seed. GPU: another reply than plain decoding and than `On`, with argmax too |
+| `On`, lenience 0.5 | 30 to 32 | 154 to 165 | Another reply, with argmax too |
+| `On`, lenience 1 | 47 to 50 | 250 to 257 | Another reply, with argmax too |
+
+So on this hardware only a lenience above 0 made speculative decoding faster than plain decoding, at the
+price of a different reply; how much worse the reply is wasn't measured. Each setting gave the same reply
+again with the same seed. A conversation's lenience overrode the engine's in both directions.
+
+### Experimental lenience
+
+`Lenience` is experimental, with the diagnostic ID `LITERTLM004`: it can change or be removed in a later
+release. LiteRT-LM's C API header warns that any value above 0 gives up the quality guarantee of speculative
+decoding, and in the measurements above every value above 0 changed the reply. The compiler reports each use
+of `Lenience` as an error until you suppress the ID, with `#pragma warning disable LITERTLM004` in the file, as
+in the snippet above, or with `<NoWarn>$(NoWarn);LITERTLM004</NoWarn>` in the project. `Mode` is not
+experimental.
+
+## Migrating from EnableSpeculativeDecoding
+
+`LiteRtEngineOptions.EnableSpeculativeDecoding` and `LiteRtConversationOptions.EnableSpeculativeDecoding` are
+deprecated since LiteRtLmSharp 1.4.0 and will be removed in a later release. LiteRT-LM replaced its on/off
+setting with a configuration object, and `SpeculativeDecoding` follows it. The two properties keep working as
+before, and the compiler reports each use with warning CS0618.
+
+| Before | After |
+|---|---|
+| `EnableSpeculativeDecoding = true` | `SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.On }` |
+| `EnableSpeculativeDecoding = false` on a conversation | `SpeculativeDecoding = new() { Mode = LiteRtSpeculativeDecodingMode.Off }` |
+| `EnableSpeculativeDecoding = false` on the engine, the default | Leave `SpeculativeDecoding` unset |
+| `EnableSpeculativeDecoding = null` on a conversation, the default | Leave `SpeculativeDecoding` unset |
+
+While you migrate, you can set both when they agree on whether speculation is on, and then `Mode` applies; a
+contradiction, such as `true` with `Off`, throws `ArgumentException`.
 
 ## How effectiveness is measured
 
@@ -92,10 +167,15 @@ dotnet test LiteRtLmSharp.Tests/LiteRtLmSharp.Tests.csproj -c Release `
 In CI it runs on the CPU leg of `model-tests.yml` on each push via ci.yml (linux-x64 / linux-arm64 /
 win-x64 / osx-arm64); the printed row lands in that job's console log and step summary.
 
-> Sampler note: the CPU sampler factory only implements the **TopP** sampler (Greedy and TopK
-> return *"not implemented yet"*; verified on v0.14.0 and v0.15.0). Speculative decoding preserves the output *distribution*, not the
-> exact token sequence under sampling, so the A/B checks coherence + throughput rather than asserting
-> byte-identical output.
+> Sampler note: with speculative decoding on, a sampled reply follows the conversation's seed. Measured
+> with LiteRT-LM v0.20.0 and gemma-4 E2B on win-x64:
+>
+> - On CPU, seeds 7, 8 and 9 gave three different replies (LiteRtLmSharp 1.3.0 gave one reply for all
+>   three), and the argmax reply was byte-identical with and without speculative decoding.
+> - On the GPU backend (RTX 3080, `Float32`), the argmax reply with speculative decoding differed from the
+>   one without it on the same engine.
+>
+> The A/B therefore checks coherence and throughput rather than asserting byte-identical output.
 
 ## Measured results
 
@@ -109,25 +189,35 @@ native benchmark API's `decode_tokens_per_sec` for the turn.
 | win-x64 · GPU WebGPU/D3D12, RTX 3080 (dev box, v0.18.0, 2026-10-07, F16 activations, the default before 1.3.0) | 87.7 to 96.4 tok/s | 37.7 to 43.5 tok/s | **0.43× to 0.45×** | default disk cache; two runs (87.7/37.7 and 96.4/43.5) |
 | win-x64 · GPU WebGPU/D3D12, RTX 3080 (dev box, v0.18.0, 2026-10-06, F32) | 91.4 tok/s | 60.5 tok/s | **0.66×** | disk cache disabled by the benchmark (a v0.13.1 workaround, obsolete since v0.14.0) |
 | win-x64 · GPU WebGPU/D3D12, RTX 3080 (dev box, v0.18.0, 2026-10-06, F16) | 84.1 tok/s | 56.8 tok/s | **0.68×** | disk cache disabled by the benchmark, as above |
-| win-x64 · CPU (dev box, 2026-06-15) | 29.9 tok/s | 23.4 tok/s | **0.78×** | works, but slower — see below |
-| win-x64 · GPU WebGPU/D3D12, RTX 3080 (dev box, 2026-06-15) | 41.8 tok/s | 35.5 tok/s | **0.85×** | A/B both with cache off; plain GPU *with* the disk cache ≈85 tok/s |
-| linux-x64 · CPU (CI ubuntu-latest, 2026-06-16) | 16.7 tok/s | 12.2 tok/s | **0.73×** | from `model-tests.yml` |
-| osx-arm64 · CPU (CI macos-15, 2026-06-16) | 21.1 tok/s | 20.5 tok/s | **0.97×** | from `model-tests.yml` |
+| win-x64 · CPU (dev box, v0.13.1, 2026-06-15) | 29.9 tok/s | 23.4 tok/s | **0.78×** | works, but slower — see below |
+| win-x64 · GPU WebGPU/D3D12, RTX 3080 (dev box, v0.13.1, 2026-06-15) | 41.8 tok/s | 35.5 tok/s | **0.85×** | A/B both with cache off; plain GPU *with* the disk cache ≈85 tok/s |
+| linux-x64 · CPU (CI ubuntu-latest, v0.13.1, 2026-06-16) | 16.7 tok/s | 12.2 tok/s | **0.73×** | from `model-tests.yml` |
+| osx-arm64 · CPU (CI macos-15, v0.13.1, 2026-06-16) | 21.1 tok/s | 20.5 tok/s | **0.97×** | from `model-tests.yml` |
 | linux-x64 · CPU (CI ubuntu-latest, v0.18.0, 2026-10-07) | 25.6 and 26.1 tok/s | 12.7 and 12.8 tok/s | **0.49× to 0.50×** | two CI runs |
 | linux-arm64 · CPU (CI ubuntu-24.04-arm, v0.18.0, 2026-10-07) | 25.2 and 26.0 tok/s | 17.9 and 17.9 tok/s | **0.69× to 0.71×** | two CI runs |
 | win-x64 · CPU (CI windows-latest, v0.18.0, 2026-10-07) | 16.1 and 25.8 tok/s | 8.8 and 20.6 tok/s | **0.55× to 0.80×** | two CI runs; shared runners are noisy |
 | osx-arm64 · CPU (CI macos-15, v0.18.0, 2026-10-07) | 21.1 and 12.8 tok/s | 17.1 and 11.7 tok/s | **0.81× to 0.92×** | two CI runs; shared runners are noisy |
-| android-arm64 · GPU OpenCL, Adreno 650 (Moto G100, 2026-06-16) | 13.9 tok/s | 14.1 tok/s | **~1.01×** | runs correctly on GPU (drafter on OpenCL, GPU sampler active, no fallback); ~32% draft acceptance, too low to beat the drafter overhead on this older GPU |
+| android-arm64 · GPU OpenCL, Adreno 650 (Moto G100, v0.13.1, 2026-06-16) | 13.9 tok/s | 14.1 tok/s | **~1.01×** | runs correctly on GPU (drafter on OpenCL, GPU sampler active, no fallback); ~32% draft acceptance, too low to beat the drafter overhead on this older GPU |
 
 ### Findings
 
 - **CPU regresses (every platform).** The drafter + verification overhead is not amortized on CPU, so
-  speculative decoding is a net loss-to-neutral for this model: **0.73×** (linux-x64 CI), **0.78×**
-  (win-x64 dev box), **0.97×** (osx-arm64 CI). On v0.18.0 the CI runners measured 0.49× (linux-x64) to
-  0.92× (osx-arm64), and the dev box again 0.78×. This matches the general result that
-  speculative decoding helps memory-bandwidth-bound (accelerator) decode, not compute-bound CPU
-  decode. Both outputs were coherent, full paragraphs, and the `*.mtp_drafter.xnnpack_cache_*` file
-  produced alongside the model confirms the drafter was actually engaged.
+  speculative decoding is a net loss-to-neutral for this model. This matches the general result that
+  speculative decoding helps memory-bandwidth-bound (accelerator) decode, not compute-bound CPU decode.
+  With and without the drafter, the outputs were coherent, full paragraphs.
+
+  | LiteRT-LM | Speedup on CPU |
+  |---|---|
+  | v0.13.1 | **0.73×** (linux-x64 CI), **0.78×** (win-x64 dev box), **0.97×** (osx-arm64 CI) |
+  | v0.18.0 | 0.49× (linux-x64 CI) to 0.92× (osx-arm64 CI); 0.78× on the dev box |
+  | v0.20.0 | Every CI CPU leg (linux-x64, linux-arm64, osx-arm64 and win-x64) decoded slower with the drafter than without it, in every run |
+
+- **The drafter leaves a cache file.** With speculative decoding on, the CPU backend writes a file
+  named `<model file>_<mtime>_<size>.mtp_drafter.xnnpack_cache` to the engine's cache location, for
+  example
+  `gemma-4-E2B-it.litertlm_1780809386_2588147712.mtp_drafter.xnnpack_cache` (LiteRT-LM v0.20.0, win-x64).
+  The file confirms the drafter was engaged. The name ends in `.xnnpack_cache`, so the pattern
+  `*.mtp_drafter.xnnpack_cache*` matches it.
 - **Desktop WebGPU GPU on the official prebuilts (v0.18.0): works, still slower.** With the default disk
   cache and the GPU sampler embedded in the library (so neither factor below applies any more), the
   drafter halves the decode throughput on an RTX 3080: 100.3 → 51.8 tok/s (0.52×) with the F32
@@ -186,18 +276,19 @@ reloads. The whole section above is kept as the v0.13.1 historical record.
 
 ### Upstream tracking (researched 2026-06-15)
 
-- **Cache**: no dedicated issue for the Windows/WebGPU case yet —
+- **Cache**: when this was researched, there was no dedicated issue for the Windows/WebGPU case.
   [#2503](https://github.com/google-ai-edge/LiteRT-LM/issues/2503) is the iOS/Metal sibling, and a
   buried comment on [#2461](https://github.com/google-ai-edge/LiteRT-LM/issues/2461) reports the exact
-  trace as a **regression from v0.12.0** (without MTP, so the collision is broader than MTP). A new
-  upstream issue is warranted.
+  trace as a **regression from v0.12.0** (without MTP, so the collision is broader than MTP). The
+  Windows/WebGPU case was later filed as
+  [#2572](https://github.com/google-ai-edge/LiteRT-LM/issues/2572) and fixed in v0.14.0.
 - **CPU-sampling fallback**: this was [#2073](https://github.com/google-ai-edge/LiteRT-LM/issues/2073)
   (WebGPU sampler exports 3/7 C-ABI functions on macOS/Windows → CPU fallback), closed upstream on
   2026-09-22. It no longer applies: the official prebuilts the binding ships since 1.2.0 embed the GPU
   samplers in the library. Per flutter_gemma #287 the steady-state cost had been small (~3%), but it
   weighed more on the speculative draft/verify loop.
 
-In short: the flag works on every backend we tested with the default cache (v0.13.1 needed
+In short: speculative decoding works on every backend we tested with the default cache (v0.13.1 needed
 `Cache = LiteRtCache.Disabled` on desktop WebGPU), but on desktop CPU and GPU it slows decoding down for
 gemma-4-E2B (0.78× and 0.52× on v0.18.0), and an older mobile GPU (Adreno 650) shows no win at ~32%
 acceptance. Measure it on your target accelerator and workload before turning it on, and use the
