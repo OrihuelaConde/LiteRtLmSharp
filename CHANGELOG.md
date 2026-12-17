@@ -89,10 +89,15 @@ later release. The C# compiler reports each use as an error until you suppress t
   `UsageDetails.InputTokenCount` in `LiteRtLmSharp.Extensions.AI` reads the new value.
 - **`LiteRtConversationOptions.KeepThinkingInContext`** keeps a reply's reasoning in the context, so later turns
   are generated with it in view; whether a later reply uses it is up to the model and wasn't measured. Without
-  the option the runtime removes the reasoning when the reply ends, as before.
+  the option the runtime removes the reasoning when the reply ends (1.3.0 removed it at the next send; see
+  **Changed**).
   The reasoning then counts against the context: after a 316-token reply with reasoning to a 33-token message,
   the token count was 349 with the option and 57 without it (gemma-4 E2B, win-x64, CPU and GPU). It can't be
   combined with `FilterThinkingFromKvCache`. A `LiteRtChatClient` takes it from its conversation template.
+- **`LiteRtStatefulConversationOptions.CheckpointConstrainedConversations`** lets a stateful conversation with
+  constrained decoding keep its `ConversationId` after a cancelled or failed send, from its second turn on, at a
+  cost of about a second per turn (measured with LiteRT-LM v0.18.0). See "A cancelled or failed stateful send no
+  longer ends the conversation" under **Changed**.
 - **Speculative decoding modes and lenience.** `LiteRtEngineOptions.SpeculativeDecoding` and
   `LiteRtConversationOptions.SpeculativeDecoding` take a `LiteRtSpeculativeDecodingOptions`: `Mode` (`Off`, `On`
   or `Adaptive`, which speculates only while the runtime measures it to be faster) and `Lenience`, from 0 to 1,
@@ -124,14 +129,11 @@ later release. The C# compiler reports each use as an error until you suppress t
   that exists but can't be opened, for example one that another handle holds locked, reports `Unknown`
   (`Failed to open`), where 1.3.0 reported `Internal`.
 
-  A conversation that sets no speculative decoding mode (`SpeculativeDecoding` and the deprecated
-  `EnableSpeculativeDecoding` both unset) keeps the engine setting: the runtime does this
-  itself, so the binding no longer passes the setting to such a conversation (win-x64, CPU and GPU,
-  gemma-4 E2B).
-
   The binding checks the C API version the first time it uses the native library. It refuses a library that
   doesn't implement C API 1.1 or a later 1.x version, with a `LiteRtException` that names the versions and the
   runtime package to install. A v0.18.0 library next to this build fails with that message instead of crashing.
+  With a native library that lacked a function, 1.3.0 threw `EntryPointNotFoundException` from the first call that
+  needed it.
 
   Behaviour changes that can affect existing code:
   - **`Greedy` and `TopK` decode as named on the CPU and GPU backends.** In 1.3.0, the CPU backend failed the
@@ -146,7 +148,9 @@ later release. The C# compiler reports each use as an error until you suppress t
     for byte on CPU; on the GPU it differed from the plain argmax reply in 2 of 2 processes. Measured on win-x64
     with gemma-4 E2B, speculative decoding turned on per conversation (GPU: WebGPU on Direct3D 12, NVIDIA
     RTX 3080, Float32).
-  - **The token count leaves a reply's thinking out as soon as the reply ends.** A reply with thinking that the
+  - **The token count leaves a reply's thinking out as soon as the reply ends.** With 1.3.0 the thinking stayed
+    in the count until the next send: after a reply with 416 tokens of thinking, the count read 461 with 1.3.0
+    and 42 with 1.4.0 (gemma-4 E2B, CPU). A reply with thinking that the
     overflow guard cuts at the limit leaves room in the context: `IsContextFull` stays `false`, the next send
     works, and `LiteRtChatClient` still reports `ChatFinishReason.Length` for that turn. A clone taken after
     such a reply holds the count without the thinking. A stream or a blocking send of a reply with thinking
@@ -195,10 +199,6 @@ later release. The C# compiler reports each use as an error until you suppress t
     `gemma-4-E2B-it`, the process's peak memory rises by about 10 MB (win-x64, LiteRT-LM v0.20.0). The 1.3.0
     docs gave about 0.8 GB, measured with LiteRT-LM v0.18.0, and advised calling `Read` on a phone before
     loading engines; that advice no longer applies.
-  - **On Windows, `LiteRtModelInfo.Read` can pass a non-ASCII model path as an alias.** v0.20.0 opens the path
-    twice with two encodings, so on Windows with a system code page other than UTF-8, `Read` passes a model path
-    with non-ASCII characters to the runtime as its 8.3 short name or, on a volume without short names, as a
-    temporary DOS device name.
   - **Values outside a declared enum fail.** A value of `LiteRtConstraintProvider`, `LiteRtSamplerType` or
     `LiteRtInputOverflowStrategy` that only a cast can produce fails with a `LiteRtException`
     (`InvalidArgument`) from the runtime. Such a `LiteRtActivationDataType` value makes `LiteRtEngine.Load` and
@@ -218,6 +218,16 @@ later release. The C# compiler reports each use as an error until you suppress t
     [LiteRT-LM #4394](https://github.com/google-ai-edge/LiteRT-LM/issues/4394), as resolved in v0.20.0, after it
     stopped reproducing here (win-x64, WebGPU on Direct3D 12, NVIDIA RTX 3080, gemma-4 E2B, Float32) and on
     their Apple M4 GPU. The binding wasn't measured on other GPUs or with Float16 activations.
+  - **A `MaxNumTokens` below the model's smallest prefill size fails at engine creation on the CPU.** With 100,
+    1.3.0 loaded the engine and rejected every send with `LiteRtContextOverflowException`; now
+    `LiteRtEngine.Load` throws `LiteRtException` (`Failed to allocate tensors`). On the GPU the engine still
+    loads and every send is rejected. Measured on win-x64 with gemma-4 E2B.
+  - **A win-x64 GPU process that loads and disposes many engines** sometimes exited without an error with
+    LiteRT-LM v0.18.0, which the 1.3.0 docs listed as a known issue. It did not occur in 12 full GPU runs of the
+    test suite with v0.20.0 (NVIDIA RTX 3080).
+  - **More warning lines on the GPU.** With the log level at 3, one load and one send on the GPU left 62
+    `WARNING` lines on standard error, 60 of them `Failed to get buffer requirements for tensor`, against 3 with
+    1.3.0 (win-x64, NVIDIA RTX 3080, gemma-4 E2B). The reply was normal.
   - **The first load after the upgrade rewrites the compiled cache.** LiteRT-LM v0.18.0 and v0.20.0 name cache
     files the same way, after the model file's name, modification time and size, and each version rewrites
     the files that the other wrote, once. On the GPU, the program cache file grows instead of being replaced.
@@ -276,6 +286,12 @@ later release. The C# compiler reports each use as an error until you suppress t
   clients over one engine could put two generations in flight on it. Now they wait for each other, so the clients
   over one engine run one generation at a time. An open stream counts until you read it to the end or dispose it,
   so calling another client over the same engine from inside the loop that reads the stream waits forever.
+- **The license notices are built from LiteRT-LM's full license list.** `THIRD_PARTY_NOTICES.litert-lm.txt`, in
+  every runtime package, is now built from the license list that LiteRT-LM v0.20.1 ships for its Linux, Windows,
+  Android and macOS libraries, plus the list in its iOS framework. In 1.3.0 it was built from the iOS
+  framework's list alone, which named Dawn then and no longer does. `THIRD-PARTY-NOTICES.md` now also reproduces
+  the license of Dawn, which includes Tint, and names SPIRV-Tools, for the win-x64, linux-x64, linux-arm64 and
+  osx-arm64 packages.
 
 ### Deprecated
 
@@ -287,11 +303,6 @@ later release. The C# compiler reports each use as an error until you suppress t
   and `false` on a conversation with `Mode = LiteRtSpeculativeDecodingMode.Off`, or suppress the warning. Setting
   both is allowed when they agree on whether speculation is on; a contradiction throws `ArgumentException`. See
   [Migrating from EnableSpeculativeDecoding](https://orihuelaconde.github.io/LiteRtLmSharp/speculative-decoding.html#migrating-from-enablespeculativedecoding).
-
-### Removed
-
-- **The fallbacks for native libraries that lack an entry point.** The C API version check refuses such a
-  library before the first call, so no call throws `EntryPointNotFoundException`.
 
 ### Fixed
 
@@ -311,84 +322,91 @@ later release. The C# compiler reports each use as an error until you suppress t
   it. `LiteRtEngine.Load` and `LiteRtEmbeddingEngine.Load` now give the runtime an ASCII spelling of those
   paths: a folder's 8.3 short path, or a DOS device name that exists while the engine is alive. Measured on
   win-x64 with LiteRT-LM v0.20.1, CPU and GPU: a chat engine (Qwen3-0.6B) loads, writes its cache and reuses it
-  with such a model folder, model file name or cache folder, and an embedding engine (EmbeddingGemma 2), which
-  had the same failure with v0.20.1, does with such a model folder. See
+  with such a model folder, model file name or cache folder, and an embedding engine (EmbeddingGemma 2) does
+  with such a model folder. With 1.3.0, the embedding engine loaded from such a folder on the CPU and failed
+  on the GPU. See
   [Model and cache paths on Windows](https://orihuelaconde.github.io/LiteRtLmSharp/engine-tuning.html#model-and-cache-paths-on-windows).
-- **The license notices include Dawn.** `THIRD-PARTY-NOTICES.md` reproduces the license of Dawn, which includes
-  Tint, and names SPIRV-Tools, for the win-x64, linux-x64, linux-arm64 and osx-arm64 packages.
-  `THIRD_PARTY_NOTICES.litert-lm.txt`, in every runtime package, is now built from the license list that
-  LiteRT-LM v0.20.1 ships for its Linux, Windows, Android and macOS libraries, plus the list in its iOS
-  framework. In 1.3.0 it was built from the iOS framework's list alone, which no longer names Dawn.
+- **On Windows, `LiteRtModelInfo.Read` reads a model in a path that the system code page can't spell**, also on
+  a volume without 8.3 short names. There, 1.3.0 failed with a message that asked you to move the model; `Read`
+  now passes the path to the runtime as a temporary DOS device name (measured with a folder named in Japanese
+  characters, code page 1252). A path whose non-ASCII characters the code page can spell, such as
+  `C:\Users\José`, worked in 1.3.0 and works now.
 - **Disposing an engine before its conversations no longer frees the native engine under them.** Each
   conversation now keeps its engine's native object alive, so the native engine and its one-engine slot are
   released when the last conversation is disposed. Before, a conversation disposed or finalized after its
   engine deleted its native session through a freed engine. Until that last conversation is disposed,
   `LiveEngineCount` counts the engine and, by default, `LiteRtEngine.Load` refuses another one, so an app that
   switches models has to dispose its conversations first, as the docs always asked.
-- **`History` is documented as prefilled by the conversation's first send**, not when the conversation is
-  created: right after `CreateConversation`, `TokenCount` still reads 0.
-- **Interleaving conversations.** With LiteRT-LM v0.20.0, interleaving turns between several live conversations
-  of one engine keeps each conversation's state, and its replies stay correct (win-x64, CPU and GPU). The README
-  now notes that with LiteRtLmSharp 1.1.x and older (LiteRT-LM v0.13.1 and v0.14.0), interleaving two
-  conversations of one engine loses the suspended conversation's state.
-- **Stateful-mode memory.** On a model with a dynamic context such as gemma-4 E2B, a live conversation's KV
-  state grows with the tokens it has used (about 36 MB for 2,300 tokens on a desktop CPU, measured with
-  LiteRT-LM v0.18.0). A model with a static context keeps a full-size cache per live conversation, so keep few
-  live conversations with such a model. On the GPU, running out of memory this way did not fail cleanly. With
-  Ministral 3 3B (static 4,096-token context) on a 10 GB GPU and live conversations each filled to about 2,300
-  tokens, the fourth conversation exhausted the GPU memory and the process ended with exit code `0xC0000409`, in
-  2 of 2 runs (LiteRT-LM v0.20.0, win-x64, NVIDIA RTX 3080).
-- **The documentation describes what LiteRT-LM v0.20.0 does** in these cases, measured on win-x64 with
-  gemma-4 E2B unless the item says otherwise:
+
+### Documentation
+
+- **Corrections.** The 1.3.0 docs described the following wrongly. Unless an item says otherwise, each behaves
+  the same with LiteRtLmSharp 1.3.0 (LiteRT-LM v0.18.0) and with 1.4.0, measured on win-x64 with gemma-4 E2B:
   - `LiteRtConversation.GetBenchmarkInfo()` returns `null` only when benchmarking is off. Before the first send,
     it returns an info with zero prefill and decode turns.
   - `LiteRtEngine.Detokenize` returns plain text with ordinary spaces, not the SentencePiece `▁` word marker.
-  - The runtime detects the media format from the bytes. PNG and JPEG images and MP3, WAV and FLAC audio decode;
-    WEBP images and OGG Vorbis audio failed to decode (CPU).
   - On the GPU, `LiteRtEngineOptions.ActivationDataType` `Int16` and `Int8` produced unusable text (NVIDIA
     RTX 3080); the docs said the GPU ran them as F16. On CPU the setting had no effect.
-  - `LiteRtAttachment.ImageFile` works on Android too: it answered like the inline bytes on an x86_64 emulator
-    (API 35, CPU). The docs said file-path attachments were desktop only. `AudioFile` was not measured on
-    Android.
-  - The Android packages run on Mono (.NET for Android), not on CoreCLR as the docs said (checked on an x86_64
-    emulator).
-  - The stateless `LiteRtChatClient` and the Semantic Kernel connector send the media of earlier user turns too;
-    the docs said they sent only the last message's. With an image on the first turn, the model recalled it in a
-    later turn (chat client: CPU and GPU; Semantic Kernel connector: CPU). Audio on earlier turns was not
-    measured.
   - On a text-only model, setting `VisionBackend` or `AudioBackend` makes `CreateConversation` fail with
     `NotFound` (`tf_lite_vision_encoder not found in the model`, or the same message for the audio encoder);
     the engine itself loads. The docs said the setting had no effect there. Measured on CPU with
     Phi-4-mini-instruct.
-  - The runtime uses a `MaxNumTokens` above the model's default; the docs said it ignored such a value. With
-    gemma-4 E2B on CPU, whose limit is 4,096 when no value is set, 20000 was used as set and 40000 gave a limit
-    of 32,000. The overflow guard measures against the value you set, so with 40000 a send can reach the
-    runtime's `RESOURCE_EXHAUSTED`, after which every send of that conversation fails.
-  - A small `MaxNumTokens` makes engine creation or sends fail with an exception. No blocking send returned an
-    empty reply, which the docs said could happen:
-    - On CPU, 100 failed at engine creation, and 512 loaded but failed every text send with
-      `Failed to allocate tensors`.
-    - On the GPU, 512 accepted a 427-token first message, and 100 failed every send.
-  - `LiteRtEngine.SetMinLogLevel(3)`, called before the first engine, also hides the runtime's early `I0000`
-    lines; `W0000` and `WARNING` lines remain (CPU). The docs said the level couldn't hide them.
-  - With a cache directory set, the vision and audio encoder caches also go to that directory, not next to the
-    model (vision on CPU and GPU, audio on CPU). The drafter's cache file is named
+  - A `MaxNumTokens` above the model's maximum doesn't fall back to the default size, which the docs said it
+    did. With gemma-4 E2B on CPU, 40000 held a conversation of 6,779 tokens, and so did 20000. With 1.4.0, 20000
+    was used as set and 40000 gave a limit of 32,000; the limit wasn't measured with 1.3.0. The overflow guard
+    measures against the value you set, so with 40000 a send can reach the runtime's limit; with 1.4.0 that is
+    `RESOURCE_EXHAUSTED`, after which every send of that conversation fails.
+  - A small `MaxNumTokens` makes sends fail with an exception. No blocking send returned an empty reply, which
+    the docs said could happen. With 512, the CPU engine loaded and failed every text send with
+    `Failed to allocate tensors`, and the GPU engine answered. For 100, see **Changed**.
+  - `LiteRtEngine.SetMinLogLevel(3)`, called before the first engine, also hides the runtime's `I0000` lines
+    (15 of them in a GPU load and send with 1.3.0, 16 with 1.4.0); `W0000` and `WARNING` lines remain. The docs
+    said the level couldn't hide them.
+  - With a cache directory set, the drafter's cache file is named
     `<model file>_<mtime>_<size>.mtp_drafter.xnnpack_cache`, with nothing after `xnnpack_cache` (CPU). The docs
-    said the cache directory didn't reach the encoders, and gave the drafter's file name a suffix. See
-    [Delete the compiled cache after you replace a model](https://orihuelaconde.github.io/LiteRtLmSharp/model-sync.html#delete-the-compiled-cache-after-you-replace-a-model).
-  - `LiteRtCache.InMemory` works on Windows with the CPU backend: the engine loads and answers, and no cache
-    file is written. The same CPU result was seen with LiteRT-LM v0.18.0 (Qwen3-0.6B). On the GPU, engine
-    creation fails with `UNKNOWN: Failed to modify graph with delegate`. The docs said the in-memory cache
-    couldn't be used on Windows.
-  - On the GPU, Ministral 3 3B (q4) gave the same results with `Float16` and `Float32` activations: both passed
-    the same 43 checks of a precision test (NVIDIA RTX 3080). The docs said the `Float16` errors reproduce on
-    that model. gemma-4 E2B with `Float16` still gets arithmetic wrong on the GPU: it writes 3052 for
-    1024 + 2048.
+    gave the file name a suffix.
+  - With `LiteRtCache.InMemory` on Windows, the CPU engine loads and answers, and writes no cache file. The
+    runtime reports on standard error that the in-memory cache is not enabled for this build, so the engine runs
+    without a cache. On the GPU, engine creation fails with `UNKNOWN: Failed to modify graph with delegate`. The
+    docs said only that the in-memory cache was not available on Windows.
   - Tool names in camelCase did not lower call accuracy: `get_weather` and `getWeather` each gave 10 correct
     calls out of 10 (CPU). The docs said accuracy suffers with names that aren't snake_case.
-  - A win-x64 GPU process that loads and disposes many engines sometimes exited without an error with LiteRT-LM
-    v0.18.0, which the 1.3.0 docs listed as a known issue. It did not occur in 12 full GPU runs of the test
-    suite with v0.20.0 (NVIDIA RTX 3080).
+  - On a model with a dynamic context such as gemma-4 E2B, a live conversation's KV state in the stateful mode
+    grows with the tokens it has used: about 36 MB for 2,300 tokens on a desktop CPU, measured with LiteRT-LM
+    v0.18.0 only. The docs said each live conversation held a full KV cache. A model with a static context does
+    keep a full-size cache per live conversation, so keep few live conversations with such a model.
+  - `History` is prefilled by the conversation's first send, not when the conversation is created: right after
+    `CreateConversation`, `TokenCount` still reads 0. The 1.3.0 docs said both; the 1.3.0 code already prefilled
+    with the first send, and this was not run with 1.3.0.
+  - The stateless `LiteRtChatClient` and the Semantic Kernel connector send the media of earlier user turns too;
+    the docs said they sent only the last message's. The 1.3.0 code already sent them; this was not run with
+    1.3.0. With 1.4.0 and an image on the first turn, the model recalled it in a later turn (chat client: CPU and
+    GPU; Semantic Kernel connector: CPU). Audio on earlier turns was not measured.
+  - `LiteRtAttachment.ImageFile` works on Android too: it answered like the inline bytes on an x86_64 emulator
+    (API 35, CPU, LiteRT-LM v0.20.0). The docs said file-path attachments were desktop only. This was not run
+    with 1.3.0, and `AudioFile` was not measured on Android.
+  - The Android packages run on Mono (.NET for Android), not on CoreCLR as the docs said (checked on an x86_64
+    emulator with LiteRT-LM v0.20.0; not run with 1.3.0).
+  - On the GPU, Ministral 3 3B (q4) gave the same results with `Float16` and `Float32` activations: both passed
+    the same 43 checks of a precision test (LiteRT-LM v0.20.0, NVIDIA RTX 3080). The docs said the `Float16`
+    errors of gemma-4 E2B reproduce on that model, from an earlier test measured with LiteRT-LM v0.14.0 (13 of 16
+    checks passed with `Float16`, 16 of 16 with `Float32`). This was not run with 1.3.0. gemma-4 E2B with
+    `Float16` still gets arithmetic wrong on the GPU: it writes 3052 for 1024 + 2048.
+- **Additions.** The docs now also describe the following:
+  - **Media formats.** PNG and JPEG images and MP3, WAV and FLAC audio decode; WEBP images and OGG Vorbis audio
+    fail to decode. Measured on CPU, with the same result with 1.3.0.
+  - **Cache directory and the encoders.** With a cache directory set, the vision and audio encoder caches also
+    go to that directory, not next to the model (vision on CPU and GPU, audio on CPU; on CPU, the same with
+    1.3.0). See
+    [Delete the compiled cache after you replace a model](https://orihuelaconde.github.io/LiteRtLmSharp/model-sync.html#delete-the-compiled-cache-after-you-replace-a-model).
+  - **Running out of GPU memory in the stateful mode.** It did not fail cleanly. With Ministral 3 3B (static
+    4,096-token context) on a 10 GB GPU and live conversations each filled to about 2,300 tokens, the fourth
+    conversation exhausted the GPU memory and the process ended with exit code `0xC0000409`, in 2 of 2 runs
+    (LiteRT-LM v0.20.0, win-x64, NVIDIA RTX 3080). This was not run with 1.3.0.
+  - **Several conversations on LiteRtLmSharp 1.1.x and older.** The README now notes that with 1.1.x and older
+    (LiteRT-LM v0.13.1 and v0.14.0), interleaving two conversations of one engine loses the suspended
+    conversation's state. Interleaving has kept each conversation's state since 1.2.0; it was run again with
+    LiteRT-LM v0.20.0 (win-x64, CPU and GPU).
 
 ## [1.3.0] — 2026-10-12
 

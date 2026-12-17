@@ -28,8 +28,9 @@ public readonly struct LiteRtCache : IEquatable<LiteRtCache>
 
     /// <summary>Keep the cache in RAM only, without writing a cache file (CPU backend only).</summary>
     /// <remarks>On win-x64 with LiteRT-LM v0.20.0 (gemma-4 E2B and Qwen3-0.6B), the CPU engine loads, answers
-    /// and writes no cache file; on GPU, engine creation fails with UNKNOWN ("Failed to modify graph with
-    /// delegate"). The CPU result was the same with LiteRT-LM v0.18.0.</remarks>
+    /// and writes no cache file. There the runtime reports on standard error that the in-memory cache is not
+    /// enabled for this build, so the engine runs without a cache. On GPU, engine creation fails with UNKNOWN
+    /// ("Failed to modify graph with delegate"). Both results were the same with LiteRT-LM v0.18.0.</remarks>
     public static LiteRtCache InMemory => new(":memory");
 
     /// <summary>Use a specific directory for the cache.</summary>
