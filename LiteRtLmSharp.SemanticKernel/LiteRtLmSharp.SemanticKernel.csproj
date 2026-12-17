@@ -15,6 +15,12 @@
       adapter. NOT marked AOT/trim-clean (Semantic Kernel itself is not); the core LiteRtLmSharp package stays AOT.
     -->
     <PackageId>LiteRtLmSharp.SemanticKernel</PackageId>
+    <!-- Breaking changes against the last published version fail dotnet pack (see Directory.Build.props). -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>$(LiteRtLmApiBaselineVersion)</PackageValidationBaselineVersion>
+    <!-- A public member that PublicAPI.Unshipped.txt does not list, or a listed one that is gone, fails the
+         build. The changelog check reads PublicAPI.Unshipped.txt to know what is new since the last release. -->
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017</WarningsAsErrors>
     <Description>Microsoft Semantic Kernel connector (IChatCompletionService and an embedding generator) for LiteRtLmSharp on-device LLM inference and embeddings — a thin layer over the LiteRtLmSharp.Extensions.AI IChatClient and IEmbeddingGenerator. Companion to the LiteRtLmSharp package. $(LiteRtLmDisclaimer)</Description>
     <PackageTags>litert;litert-lm;semantic-kernel;llm;gemma;embeddings;on-device;inference;ai</PackageTags>
 
@@ -25,6 +31,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.SemanticKernel.Abstractions" Version="1.77.0" />
     <!-- For FunctionInvokingChatClient (UseFunctionInvocation): Semantic Kernel's AsChatCompletionService
          adapter does NOT auto-invoke functions, so the connector wraps the IChatClient with MEAI's

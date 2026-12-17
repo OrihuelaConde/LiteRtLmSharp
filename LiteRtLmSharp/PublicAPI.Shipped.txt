@@ -1,0 +1,588 @@
+#nullable enable
+const LiteRtLmSharp.LiteRtTool.NoParameters = "{\"type\":\"object\",\"properties\":{}}" -> string!
+LiteRtLmSharp.LiteRtActivationDataType
+LiteRtLmSharp.LiteRtActivationDataType.Float16 = 1 -> LiteRtLmSharp.LiteRtActivationDataType
+LiteRtLmSharp.LiteRtActivationDataType.Float32 = 0 -> LiteRtLmSharp.LiteRtActivationDataType
+LiteRtLmSharp.LiteRtActivationDataType.Int16 = 2 -> LiteRtLmSharp.LiteRtActivationDataType
+LiteRtLmSharp.LiteRtActivationDataType.Int8 = 3 -> LiteRtLmSharp.LiteRtActivationDataType
+LiteRtLmSharp.LiteRtAttachment
+LiteRtLmSharp.LiteRtAttachment.Kind.get -> LiteRtLmSharp.LiteRtAttachmentKind
+LiteRtLmSharp.LiteRtAttachmentKind
+LiteRtLmSharp.LiteRtAttachmentKind.Audio = 1 -> LiteRtLmSharp.LiteRtAttachmentKind
+LiteRtLmSharp.LiteRtAttachmentKind.Image = 0 -> LiteRtLmSharp.LiteRtAttachmentKind
+LiteRtLmSharp.LiteRtBackend
+LiteRtLmSharp.LiteRtBackend.Equals(LiteRtLmSharp.LiteRtBackend other) -> bool
+LiteRtLmSharp.LiteRtBackend.LiteRtBackend() -> void
+LiteRtLmSharp.LiteRtBackend.Value.get -> string!
+LiteRtLmSharp.LiteRtBenchmarkInfo
+LiteRtLmSharp.LiteRtBenchmarkInfo.<Clone>$() -> LiteRtLmSharp.LiteRtBenchmarkInfo!
+LiteRtLmSharp.LiteRtBenchmarkInfo.Equals(LiteRtLmSharp.LiteRtBenchmarkInfo? other) -> bool
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastDecodeTokenCount.get -> int
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastDecodeTokenCount.init -> void
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastDecodeTokensPerSecond.get -> double
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastDecodeTokensPerSecond.init -> void
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastPrefillTokenCount.get -> int
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastPrefillTokenCount.init -> void
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastPrefillTokensPerSecond.get -> double
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastPrefillTokensPerSecond.init -> void
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastSendPrefillTokenCount.get -> int
+LiteRtLmSharp.LiteRtBenchmarkInfo.LastSendPrefillTokenCount.init -> void
+LiteRtLmSharp.LiteRtBenchmarkInfo.LiteRtBenchmarkInfo() -> void
+LiteRtLmSharp.LiteRtBenchmarkInfo.NumDecodeTurns.get -> int
+LiteRtLmSharp.LiteRtBenchmarkInfo.NumDecodeTurns.init -> void
+LiteRtLmSharp.LiteRtBenchmarkInfo.NumPrefillTurns.get -> int
+LiteRtLmSharp.LiteRtBenchmarkInfo.NumPrefillTurns.init -> void
+LiteRtLmSharp.LiteRtBenchmarkInfo.TimeToFirstTokenSeconds.get -> double
+LiteRtLmSharp.LiteRtBenchmarkInfo.TimeToFirstTokenSeconds.init -> void
+LiteRtLmSharp.LiteRtBenchmarkInfo.TotalInitTimeSeconds.get -> double
+LiteRtLmSharp.LiteRtBenchmarkInfo.TotalInitTimeSeconds.init -> void
+LiteRtLmSharp.LiteRtCache
+LiteRtLmSharp.LiteRtCache.Equals(LiteRtLmSharp.LiteRtCache other) -> bool
+LiteRtLmSharp.LiteRtCache.LiteRtCache() -> void
+LiteRtLmSharp.LiteRtConstraint
+LiteRtLmSharp.LiteRtConstraint.<Clone>$() -> LiteRtLmSharp.LiteRtConstraint!
+LiteRtLmSharp.LiteRtConstraint.Equals(LiteRtLmSharp.LiteRtConstraint? other) -> bool
+LiteRtLmSharp.LiteRtConstraint.LiteRtConstraint() -> void
+LiteRtLmSharp.LiteRtConstraint.Pattern.get -> string!
+LiteRtLmSharp.LiteRtConstraint.Pattern.init -> void
+LiteRtLmSharp.LiteRtConstraint.Type.get -> LiteRtLmSharp.LiteRtConstraintType
+LiteRtLmSharp.LiteRtConstraint.Type.init -> void
+LiteRtLmSharp.LiteRtConstraintProvider
+LiteRtLmSharp.LiteRtConstraintProvider.LlGuidance = 1 -> LiteRtLmSharp.LiteRtConstraintProvider
+LiteRtLmSharp.LiteRtConstraintType
+LiteRtLmSharp.LiteRtConstraintType.JsonSchema = 2 -> LiteRtLmSharp.LiteRtConstraintType
+LiteRtLmSharp.LiteRtConstraintType.Regex = 1 -> LiteRtLmSharp.LiteRtConstraintType
+LiteRtLmSharp.LiteRtContextOverflowException
+LiteRtLmSharp.LiteRtContextOverflowException.LiteRtContextOverflowException(string! message, int tokenCount, int maxNumTokens) -> void
+LiteRtLmSharp.LiteRtContextOverflowException.MaxNumTokens.get -> int
+LiteRtLmSharp.LiteRtContextOverflowException.TokenCount.get -> int
+LiteRtLmSharp.LiteRtConversation
+LiteRtLmSharp.LiteRtConversation.CancelProcess() -> void
+LiteRtLmSharp.LiteRtConversation.Clone() -> LiteRtLmSharp.LiteRtConversation!
+LiteRtLmSharp.LiteRtConversation.Dispose() -> void
+LiteRtLmSharp.LiteRtConversation.GetBenchmarkInfo() -> LiteRtLmSharp.LiteRtBenchmarkInfo?
+LiteRtLmSharp.LiteRtConversation.IsCancelled.get -> bool
+LiteRtLmSharp.LiteRtConversation.IsContextFull.get -> bool
+LiteRtLmSharp.LiteRtConversation.LastReplyReachedContextLimit.get -> bool
+LiteRtLmSharp.LiteRtConversation.RenderMessage(string! text) -> string!
+LiteRtLmSharp.LiteRtConversation.RenderMessageRaw(string! messageJson) -> string!
+LiteRtLmSharp.LiteRtConversation.RenderPreface() -> string!
+LiteRtLmSharp.LiteRtConversation.Send(string! text) -> LiteRtLmSharp.LiteRtResponse!
+LiteRtLmSharp.LiteRtConversation.Send(string! text, System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtAttachment!>? attachments, LiteRtLmSharp.LiteRtSendOptions? options = null) -> LiteRtLmSharp.LiteRtResponse!
+LiteRtLmSharp.LiteRtConversation.SendAsync(string! text, System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtAttachment!>? attachments, LiteRtLmSharp.LiteRtSendOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<LiteRtLmSharp.LiteRtResponse!>!
+LiteRtLmSharp.LiteRtConversation.SendAsync(string! text, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<LiteRtLmSharp.LiteRtResponse!>!
+LiteRtLmSharp.LiteRtConversation.SendRaw(string! messageJson, string? extraContext = null, LiteRtLmSharp.LiteRtSendOptions? options = null) -> string!
+LiteRtLmSharp.LiteRtConversation.SendStreamingAsync(string! text, System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtAttachment!>? attachments, LiteRtLmSharp.LiteRtSendOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<LiteRtLmSharp.LiteRtStreamChunk>!
+LiteRtLmSharp.LiteRtConversation.SendStreamingAsync(string! text, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<LiteRtLmSharp.LiteRtStreamChunk>!
+LiteRtLmSharp.LiteRtConversation.SendToolResults(System.Collections.Generic.IEnumerable<LiteRtLmSharp.LiteRtToolResult!>! results, LiteRtLmSharp.LiteRtSendOptions? options = null) -> LiteRtLmSharp.LiteRtResponse!
+LiteRtLmSharp.LiteRtConversation.SendToolResultsAsync(System.Collections.Generic.IEnumerable<LiteRtLmSharp.LiteRtToolResult!>! results, LiteRtLmSharp.LiteRtSendOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<LiteRtLmSharp.LiteRtResponse!>!
+LiteRtLmSharp.LiteRtConversation.TokenCount.get -> int
+LiteRtLmSharp.LiteRtConversation.TokenCountCached.get -> int
+LiteRtLmSharp.LiteRtConversationOptions
+LiteRtLmSharp.LiteRtConversationOptions.<Clone>$() -> LiteRtLmSharp.LiteRtConversationOptions!
+LiteRtLmSharp.LiteRtConversationOptions.AudioLoraPath.get -> string?
+LiteRtLmSharp.LiteRtConversationOptions.AudioLoraPath.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.ConstraintProvider.get -> LiteRtLmSharp.LiteRtConstraintProvider?
+LiteRtLmSharp.LiteRtConversationOptions.ConstraintProvider.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.EnableConstrainedDecoding.get -> bool
+LiteRtLmSharp.LiteRtConversationOptions.EnableConstrainedDecoding.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.EnableSpeculativeDecoding.get -> bool?
+LiteRtLmSharp.LiteRtConversationOptions.EnableSpeculativeDecoding.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.EnableThinking.get -> bool?
+LiteRtLmSharp.LiteRtConversationOptions.EnableThinking.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.Equals(LiteRtLmSharp.LiteRtConversationOptions? other) -> bool
+LiteRtLmSharp.LiteRtConversationOptions.ExtraContext.get -> string?
+LiteRtLmSharp.LiteRtConversationOptions.ExtraContext.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.FilterThinkingFromKvCache.get -> bool
+LiteRtLmSharp.LiteRtConversationOptions.FilterThinkingFromKvCache.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.History.get -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtMessage!>?
+LiteRtLmSharp.LiteRtConversationOptions.History.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.HistoryJson.get -> string?
+LiteRtLmSharp.LiteRtConversationOptions.HistoryJson.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.KeepThinkingInContext.get -> bool
+LiteRtLmSharp.LiteRtConversationOptions.KeepThinkingInContext.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.LiteRtConversationOptions() -> void
+LiteRtLmSharp.LiteRtConversationOptions.LoraPath.get -> string?
+LiteRtLmSharp.LiteRtConversationOptions.LoraPath.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.MaxOutputTokens.get -> int
+LiteRtLmSharp.LiteRtConversationOptions.MaxOutputTokens.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.PromptTemplate.get -> string?
+LiteRtLmSharp.LiteRtConversationOptions.PromptTemplate.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.Sampler.get -> LiteRtLmSharp.LiteRtSamplerParams?
+LiteRtLmSharp.LiteRtConversationOptions.Sampler.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.SpeculativeDecoding.get -> LiteRtLmSharp.LiteRtSpeculativeDecodingOptions?
+LiteRtLmSharp.LiteRtConversationOptions.SpeculativeDecoding.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.StreamToolCalls.get -> bool
+LiteRtLmSharp.LiteRtConversationOptions.StreamToolCalls.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.SystemMessage.get -> string?
+LiteRtLmSharp.LiteRtConversationOptions.SystemMessage.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.ThinkingTokenBudget.get -> int?
+LiteRtLmSharp.LiteRtConversationOptions.ThinkingTokenBudget.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.Tools.get -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtTool!>?
+LiteRtLmSharp.LiteRtConversationOptions.Tools.init -> void
+LiteRtLmSharp.LiteRtConversationOptions.VisualTokenBudget.get -> int
+LiteRtLmSharp.LiteRtConversationOptions.VisualTokenBudget.init -> void
+LiteRtLmSharp.LiteRtEmbeddingEngine
+LiteRtLmSharp.LiteRtEmbeddingEngine.Dimension.get -> int?
+LiteRtLmSharp.LiteRtEmbeddingEngine.Dispose() -> void
+LiteRtLmSharp.LiteRtEmbeddingEngine.Embed(string! text, LiteRtLmSharp.LiteRtEmbeddingOptions? options = null) -> float[]!
+LiteRtLmSharp.LiteRtEmbeddingEngine.EmbedAsync(string! text, LiteRtLmSharp.LiteRtEmbeddingOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<float[]!>!
+LiteRtLmSharp.LiteRtEmbeddingEngine.EmbedBatch(System.Collections.Generic.IReadOnlyList<string!>! texts, LiteRtLmSharp.LiteRtEmbeddingOptions? options = null) -> float[]![]!
+LiteRtLmSharp.LiteRtEmbeddingEngine.EmbedBatchAsync(System.Collections.Generic.IReadOnlyList<string!>! texts, LiteRtLmSharp.LiteRtEmbeddingOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<float[]![]!>!
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.<Clone>$() -> LiteRtLmSharp.LiteRtEmbeddingEngineOptions!
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.ActivationDataType.get -> LiteRtLmSharp.LiteRtActivationDataType?
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.ActivationDataType.init -> void
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.Backend.get -> LiteRtLmSharp.LiteRtBackend
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.Backend.init -> void
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.Cache.get -> LiteRtLmSharp.LiteRtCache
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.Cache.init -> void
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.Equals(LiteRtLmSharp.LiteRtEmbeddingEngineOptions? other) -> bool
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.LiteRtEmbeddingEngineOptions() -> void
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.MaxInputLength.get -> int?
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.MaxInputLength.init -> void
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.MinInputLength.get -> int?
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.MinInputLength.init -> void
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.ModelPath.get -> string!
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.ModelPath.init -> void
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.NumThreads.get -> int?
+LiteRtLmSharp.LiteRtEmbeddingEngineOptions.NumThreads.init -> void
+LiteRtLmSharp.LiteRtEmbeddingOptions
+LiteRtLmSharp.LiteRtEmbeddingOptions.<Clone>$() -> LiteRtLmSharp.LiteRtEmbeddingOptions!
+LiteRtLmSharp.LiteRtEmbeddingOptions.Equals(LiteRtLmSharp.LiteRtEmbeddingOptions? other) -> bool
+LiteRtLmSharp.LiteRtEmbeddingOptions.InsertSpecialTokens.get -> bool?
+LiteRtLmSharp.LiteRtEmbeddingOptions.InsertSpecialTokens.init -> void
+LiteRtLmSharp.LiteRtEmbeddingOptions.LiteRtEmbeddingOptions() -> void
+LiteRtLmSharp.LiteRtEmbeddingOptions.Normalize.get -> bool?
+LiteRtLmSharp.LiteRtEmbeddingOptions.Normalize.init -> void
+LiteRtLmSharp.LiteRtEmbeddingOptions.OutputDimensions.get -> int?
+LiteRtLmSharp.LiteRtEmbeddingOptions.OutputDimensions.init -> void
+LiteRtLmSharp.LiteRtEmbeddingOptions.OverflowStrategy.get -> LiteRtLmSharp.LiteRtInputOverflowStrategy?
+LiteRtLmSharp.LiteRtEmbeddingOptions.OverflowStrategy.init -> void
+LiteRtLmSharp.LiteRtEngine
+LiteRtLmSharp.LiteRtEngine.CreateConversation(LiteRtLmSharp.LiteRtConversationOptions? options = null) -> LiteRtLmSharp.LiteRtConversation!
+LiteRtLmSharp.LiteRtEngine.CreateSession(LiteRtLmSharp.LiteRtSessionOptions? options = null) -> LiteRtLmSharp.LiteRtSession!
+LiteRtLmSharp.LiteRtEngine.Detokenize(System.ReadOnlySpan<int> tokens) -> string!
+LiteRtLmSharp.LiteRtEngine.Dispose() -> void
+LiteRtLmSharp.LiteRtEngine.GetStartToken() -> LiteRtLmSharp.LiteRtTokenUnion?
+LiteRtLmSharp.LiteRtEngine.GetStopTokens() -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtTokenUnion!>!
+LiteRtLmSharp.LiteRtEngine.Tokenize(string! text) -> int[]!
+LiteRtLmSharp.LiteRtEngineOptions
+LiteRtLmSharp.LiteRtEngineOptions.<Clone>$() -> LiteRtLmSharp.LiteRtEngineOptions!
+LiteRtLmSharp.LiteRtEngineOptions.ActivationDataType.get -> LiteRtLmSharp.LiteRtActivationDataType?
+LiteRtLmSharp.LiteRtEngineOptions.ActivationDataType.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.AllowMultipleEngines.get -> bool
+LiteRtLmSharp.LiteRtEngineOptions.AllowMultipleEngines.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.AudioBackend.get -> LiteRtLmSharp.LiteRtBackend?
+LiteRtLmSharp.LiteRtEngineOptions.AudioBackend.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.AudioLoraRank.get -> int?
+LiteRtLmSharp.LiteRtEngineOptions.AudioLoraRank.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.AudioNumThreads.get -> int?
+LiteRtLmSharp.LiteRtEngineOptions.AudioNumThreads.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.Backend.get -> LiteRtLmSharp.LiteRtBackend
+LiteRtLmSharp.LiteRtEngineOptions.Backend.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.BenchmarkDecodeTokens.get -> int
+LiteRtLmSharp.LiteRtEngineOptions.BenchmarkDecodeTokens.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.BenchmarkPrefillTokens.get -> int
+LiteRtLmSharp.LiteRtEngineOptions.BenchmarkPrefillTokens.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.Cache.get -> LiteRtLmSharp.LiteRtCache
+LiteRtLmSharp.LiteRtEngineOptions.Cache.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.EnableBenchmark.get -> bool
+LiteRtLmSharp.LiteRtEngineOptions.EnableBenchmark.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.EnableMetalResidencySet.get -> bool?
+LiteRtLmSharp.LiteRtEngineOptions.EnableMetalResidencySet.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.EnableSpeculativeDecoding.get -> bool
+LiteRtLmSharp.LiteRtEngineOptions.EnableSpeculativeDecoding.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.EnableYnnpack.get -> bool?
+LiteRtLmSharp.LiteRtEngineOptions.EnableYnnpack.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.Equals(LiteRtLmSharp.LiteRtEngineOptions? other) -> bool
+LiteRtLmSharp.LiteRtEngineOptions.GpuDecodeStepsPerSync.get -> int?
+LiteRtLmSharp.LiteRtEngineOptions.GpuDecodeStepsPerSync.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.GpuWaitForWeightUploads.get -> bool?
+LiteRtLmSharp.LiteRtEngineOptions.GpuWaitForWeightUploads.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.LiteRtEngineOptions() -> void
+LiteRtLmSharp.LiteRtEngineOptions.LoraRank.get -> int?
+LiteRtLmSharp.LiteRtEngineOptions.LoraRank.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.MaxNumImages.get -> int
+LiteRtLmSharp.LiteRtEngineOptions.MaxNumImages.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.MaxNumTokens.get -> int
+LiteRtLmSharp.LiteRtEngineOptions.MaxNumTokens.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.MaxVisionTokensPerImage.get -> int?
+LiteRtLmSharp.LiteRtEngineOptions.MaxVisionTokensPerImage.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.ModelPath.get -> string!
+LiteRtLmSharp.LiteRtEngineOptions.ModelPath.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.NumThreads.get -> int?
+LiteRtLmSharp.LiteRtEngineOptions.NumThreads.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.ParallelFileSectionLoading.get -> bool?
+LiteRtLmSharp.LiteRtEngineOptions.ParallelFileSectionLoading.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.PrefillChunkSize.get -> int
+LiteRtLmSharp.LiteRtEngineOptions.PrefillChunkSize.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.SpeculativeDecoding.get -> LiteRtLmSharp.LiteRtSpeculativeDecodingOptions?
+LiteRtLmSharp.LiteRtEngineOptions.SpeculativeDecoding.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.SupportedAudioLoraRanks.get -> System.Collections.Generic.IReadOnlyList<int>?
+LiteRtLmSharp.LiteRtEngineOptions.SupportedAudioLoraRanks.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.SupportedLoraRanks.get -> System.Collections.Generic.IReadOnlyList<int>?
+LiteRtLmSharp.LiteRtEngineOptions.SupportedLoraRanks.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.UseRingbuffersLocalAttention.get -> bool?
+LiteRtLmSharp.LiteRtEngineOptions.UseRingbuffersLocalAttention.init -> void
+LiteRtLmSharp.LiteRtEngineOptions.VisionBackend.get -> LiteRtLmSharp.LiteRtBackend?
+LiteRtLmSharp.LiteRtEngineOptions.VisionBackend.init -> void
+LiteRtLmSharp.LiteRtException
+LiteRtLmSharp.LiteRtException.LiteRtException(string! message) -> void
+LiteRtLmSharp.LiteRtException.LiteRtException(string! message, LiteRtLmSharp.LiteRtStatusCode statusCode) -> void
+LiteRtLmSharp.LiteRtException.LiteRtException(string! message, System.Exception! innerException) -> void
+LiteRtLmSharp.LiteRtException.StatusCode.get -> LiteRtLmSharp.LiteRtStatusCode?
+LiteRtLmSharp.LiteRtInputOverflowStrategy
+LiteRtLmSharp.LiteRtInputOverflowStrategy.ChunkAndAverage = 0 -> LiteRtLmSharp.LiteRtInputOverflowStrategy
+LiteRtLmSharp.LiteRtInputOverflowStrategy.Error = 2 -> LiteRtLmSharp.LiteRtInputOverflowStrategy
+LiteRtLmSharp.LiteRtInputOverflowStrategy.Truncate = 1 -> LiteRtLmSharp.LiteRtInputOverflowStrategy
+LiteRtLmSharp.LiteRtMessage
+LiteRtLmSharp.LiteRtMessage.Attachments.get -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtAttachment!>!
+LiteRtLmSharp.LiteRtMessage.Role.get -> LiteRtLmSharp.LiteRtMessageRole
+LiteRtLmSharp.LiteRtMessage.Text.get -> string?
+LiteRtLmSharp.LiteRtMessage.ToolCalls.get -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtToolCall!>!
+LiteRtLmSharp.LiteRtMessage.ToolResults.get -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtToolResult!>!
+LiteRtLmSharp.LiteRtMessageRole
+LiteRtLmSharp.LiteRtMessageRole.Model = 2 -> LiteRtLmSharp.LiteRtMessageRole
+LiteRtLmSharp.LiteRtMessageRole.System = 0 -> LiteRtLmSharp.LiteRtMessageRole
+LiteRtLmSharp.LiteRtMessageRole.Tool = 3 -> LiteRtLmSharp.LiteRtMessageRole
+LiteRtLmSharp.LiteRtMessageRole.User = 1 -> LiteRtLmSharp.LiteRtMessageRole
+LiteRtLmSharp.LiteRtModality
+LiteRtLmSharp.LiteRtModality.Audio = 2 -> LiteRtLmSharp.LiteRtModality
+LiteRtLmSharp.LiteRtModality.Text = 0 -> LiteRtLmSharp.LiteRtModality
+LiteRtLmSharp.LiteRtModality.Video = 3 -> LiteRtLmSharp.LiteRtModality
+LiteRtLmSharp.LiteRtModality.Vision = 1 -> LiteRtLmSharp.LiteRtModality
+LiteRtLmSharp.LiteRtModelInfo
+LiteRtLmSharp.LiteRtModelInfo.DefaultSampler.get -> LiteRtLmSharp.LiteRtSamplerParams?
+LiteRtLmSharp.LiteRtModelInfo.EmbeddingDimension.get -> int?
+LiteRtLmSharp.LiteRtModelInfo.EmbeddingInputLengths.get -> System.Collections.Generic.IReadOnlyList<int>!
+LiteRtLmSharp.LiteRtModelInfo.InputModalities.get -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtModality>!
+LiteRtLmSharp.LiteRtModelInfo.IsDynamicContext.get -> bool
+LiteRtLmSharp.LiteRtModelInfo.MaxContextTokens.get -> int
+LiteRtLmSharp.LiteRtModelInfo.MaxVisionTokenBudget.get -> int?
+LiteRtLmSharp.LiteRtModelInfo.MinRuntimeVersion.get -> string?
+LiteRtLmSharp.LiteRtModelInfo.ModelType.get -> LiteRtLmSharp.LiteRtModelType
+LiteRtLmSharp.LiteRtModelInfo.SupportedBackends.get -> System.Collections.Generic.IReadOnlyDictionary<LiteRtLmSharp.LiteRtModality, System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtBackend>!>!
+LiteRtLmSharp.LiteRtModelInfo.SupportsFunctionCalling.get -> bool
+LiteRtLmSharp.LiteRtModelInfo.SupportsSpeculativeDecoding.get -> bool
+LiteRtLmSharp.LiteRtModelInfo.SupportsThinking.get -> bool
+LiteRtLmSharp.LiteRtModelInfo.VisionTokenSizes.get -> System.Collections.Generic.IReadOnlyList<int>!
+LiteRtLmSharp.LiteRtModelType
+LiteRtLmSharp.LiteRtModelType.Embedding = 2 -> LiteRtLmSharp.LiteRtModelType
+LiteRtLmSharp.LiteRtModelType.LanguageModel = 1 -> LiteRtLmSharp.LiteRtModelType
+LiteRtLmSharp.LiteRtModelType.Unknown = 0 -> LiteRtLmSharp.LiteRtModelType
+LiteRtLmSharp.LiteRtNoRepeatNgramOptions
+LiteRtLmSharp.LiteRtNoRepeatNgramOptions.<Clone>$() -> LiteRtLmSharp.LiteRtNoRepeatNgramOptions!
+LiteRtLmSharp.LiteRtNoRepeatNgramOptions.Equals(LiteRtLmSharp.LiteRtNoRepeatNgramOptions? other) -> bool
+LiteRtLmSharp.LiteRtNoRepeatNgramOptions.LiteRtNoRepeatNgramOptions() -> void
+LiteRtLmSharp.LiteRtNoRepeatNgramOptions.NgramSize.get -> int
+LiteRtLmSharp.LiteRtNoRepeatNgramOptions.NgramSize.init -> void
+LiteRtLmSharp.LiteRtNoRepeatNgramOptions.WindowSize.get -> int
+LiteRtLmSharp.LiteRtNoRepeatNgramOptions.WindowSize.init -> void
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.<Clone>$() -> LiteRtLmSharp.LiteRtRepetitionPenaltyOptions!
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.Equals(LiteRtLmSharp.LiteRtRepetitionPenaltyOptions? other) -> bool
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.FrequencyPenalty.get -> float
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.FrequencyPenalty.init -> void
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.LiteRtRepetitionPenaltyOptions() -> void
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.PresencePenalty.get -> float
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.PresencePenalty.init -> void
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.RepetitionPenalty.get -> float
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.RepetitionPenalty.init -> void
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.WindowSize.get -> int
+LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.WindowSize.init -> void
+LiteRtLmSharp.LiteRtResponse
+LiteRtLmSharp.LiteRtResponse.Channels.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+LiteRtLmSharp.LiteRtResponse.IsToolCall.get -> bool
+LiteRtLmSharp.LiteRtResponse.RawJson.get -> string!
+LiteRtLmSharp.LiteRtResponse.Text.get -> string?
+LiteRtLmSharp.LiteRtResponse.Thinking.get -> string?
+LiteRtLmSharp.LiteRtResponse.ToMessage(bool includeToolCalls = true) -> LiteRtLmSharp.LiteRtMessage!
+LiteRtLmSharp.LiteRtResponse.ToolCalls.get -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtToolCall!>!
+LiteRtLmSharp.LiteRtSamplerParams
+LiteRtLmSharp.LiteRtSamplerParams.<Clone>$() -> LiteRtLmSharp.LiteRtSamplerParams!
+LiteRtLmSharp.LiteRtSamplerParams.Equals(LiteRtLmSharp.LiteRtSamplerParams? other) -> bool
+LiteRtLmSharp.LiteRtSamplerParams.LiteRtSamplerParams() -> void
+LiteRtLmSharp.LiteRtSamplerParams.Seed.get -> int
+LiteRtLmSharp.LiteRtSamplerParams.Seed.init -> void
+LiteRtLmSharp.LiteRtSamplerParams.Strategy.get -> LiteRtLmSharp.LiteRtSamplerType
+LiteRtLmSharp.LiteRtSamplerParams.Strategy.init -> void
+LiteRtLmSharp.LiteRtSamplerParams.Temperature.get -> float
+LiteRtLmSharp.LiteRtSamplerParams.Temperature.init -> void
+LiteRtLmSharp.LiteRtSamplerParams.TopK.get -> int
+LiteRtLmSharp.LiteRtSamplerParams.TopK.init -> void
+LiteRtLmSharp.LiteRtSamplerParams.TopP.get -> float
+LiteRtLmSharp.LiteRtSamplerParams.TopP.init -> void
+LiteRtLmSharp.LiteRtSamplerType
+LiteRtLmSharp.LiteRtSamplerType.Greedy = 3 -> LiteRtLmSharp.LiteRtSamplerType
+LiteRtLmSharp.LiteRtSamplerType.TopK = 1 -> LiteRtLmSharp.LiteRtSamplerType
+LiteRtLmSharp.LiteRtSamplerType.TopP = 2 -> LiteRtLmSharp.LiteRtSamplerType
+LiteRtLmSharp.LiteRtSamplerType.Unspecified = 0 -> LiteRtLmSharp.LiteRtSamplerType
+LiteRtLmSharp.LiteRtSendOptions
+LiteRtLmSharp.LiteRtSendOptions.<Clone>$() -> LiteRtLmSharp.LiteRtSendOptions!
+LiteRtLmSharp.LiteRtSendOptions.Constraint.get -> LiteRtLmSharp.LiteRtConstraint?
+LiteRtLmSharp.LiteRtSendOptions.Constraint.init -> void
+LiteRtLmSharp.LiteRtSendOptions.EnableThinking.get -> bool?
+LiteRtLmSharp.LiteRtSendOptions.EnableThinking.init -> void
+LiteRtLmSharp.LiteRtSendOptions.Equals(LiteRtLmSharp.LiteRtSendOptions? other) -> bool
+LiteRtLmSharp.LiteRtSendOptions.LiteRtSendOptions() -> void
+LiteRtLmSharp.LiteRtSendOptions.MaxOutputTokens.get -> int
+LiteRtLmSharp.LiteRtSendOptions.MaxOutputTokens.init -> void
+LiteRtLmSharp.LiteRtSendOptions.NoRepeatNgram.get -> LiteRtLmSharp.LiteRtNoRepeatNgramOptions?
+LiteRtLmSharp.LiteRtSendOptions.NoRepeatNgram.init -> void
+LiteRtLmSharp.LiteRtSendOptions.RepetitionPenalties.get -> LiteRtLmSharp.LiteRtRepetitionPenaltyOptions?
+LiteRtLmSharp.LiteRtSendOptions.RepetitionPenalties.init -> void
+LiteRtLmSharp.LiteRtSendOptions.SuppressTokens.get -> System.Collections.Generic.IReadOnlyList<int>?
+LiteRtLmSharp.LiteRtSendOptions.SuppressTokens.init -> void
+LiteRtLmSharp.LiteRtSendOptions.ThinkingTokenBudget.get -> int?
+LiteRtLmSharp.LiteRtSendOptions.ThinkingTokenBudget.init -> void
+LiteRtLmSharp.LiteRtSendOptions.VisualTokenBudget.get -> int
+LiteRtLmSharp.LiteRtSendOptions.VisualTokenBudget.init -> void
+LiteRtLmSharp.LiteRtSession
+LiteRtLmSharp.LiteRtSession.Decode() -> string!
+LiteRtLmSharp.LiteRtSession.DecodeAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string!>!
+LiteRtLmSharp.LiteRtSession.DecodeStreamingAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<string!>!
+LiteRtLmSharp.LiteRtSession.Dispose() -> void
+LiteRtLmSharp.LiteRtSession.Prefill(string! text) -> void
+LiteRtLmSharp.LiteRtSession.PrefillAsync(string! text, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+LiteRtLmSharp.LiteRtSession.State.get -> LiteRtLmSharp.LiteRtSessionState
+LiteRtLmSharp.LiteRtSessionOptions
+LiteRtLmSharp.LiteRtSessionOptions.<Clone>$() -> LiteRtLmSharp.LiteRtSessionOptions!
+LiteRtLmSharp.LiteRtSessionOptions.Equals(LiteRtLmSharp.LiteRtSessionOptions? other) -> bool
+LiteRtLmSharp.LiteRtSessionOptions.LiteRtSessionOptions() -> void
+LiteRtLmSharp.LiteRtSessionOptions.MaxOutputTokens.get -> int
+LiteRtLmSharp.LiteRtSessionOptions.MaxOutputTokens.init -> void
+LiteRtLmSharp.LiteRtSessionOptions.Sampler.get -> LiteRtLmSharp.LiteRtSamplerParams?
+LiteRtLmSharp.LiteRtSessionOptions.Sampler.init -> void
+LiteRtLmSharp.LiteRtSessionState
+LiteRtLmSharp.LiteRtSessionState.Cancelled = 5 -> LiteRtLmSharp.LiteRtSessionState
+LiteRtLmSharp.LiteRtSessionState.ContextFull = 3 -> LiteRtLmSharp.LiteRtSessionState
+LiteRtLmSharp.LiteRtSessionState.Decoded = 2 -> LiteRtLmSharp.LiteRtSessionState
+LiteRtLmSharp.LiteRtSessionState.Faulted = 4 -> LiteRtLmSharp.LiteRtSessionState
+LiteRtLmSharp.LiteRtSessionState.Fresh = 0 -> LiteRtLmSharp.LiteRtSessionState
+LiteRtLmSharp.LiteRtSessionState.Prefilled = 1 -> LiteRtLmSharp.LiteRtSessionState
+LiteRtLmSharp.LiteRtSpeculativeDecodingMode
+LiteRtLmSharp.LiteRtSpeculativeDecodingMode.Adaptive = 2 -> LiteRtLmSharp.LiteRtSpeculativeDecodingMode
+LiteRtLmSharp.LiteRtSpeculativeDecodingMode.Off = 0 -> LiteRtLmSharp.LiteRtSpeculativeDecodingMode
+LiteRtLmSharp.LiteRtSpeculativeDecodingMode.On = 1 -> LiteRtLmSharp.LiteRtSpeculativeDecodingMode
+LiteRtLmSharp.LiteRtSpeculativeDecodingOptions
+LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.<Clone>$() -> LiteRtLmSharp.LiteRtSpeculativeDecodingOptions!
+LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.Equals(LiteRtLmSharp.LiteRtSpeculativeDecodingOptions? other) -> bool
+LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.LiteRtSpeculativeDecodingOptions() -> void
+LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.Mode.get -> LiteRtLmSharp.LiteRtSpeculativeDecodingMode?
+LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.Mode.init -> void
+LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.Aborted = 10 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.AlreadyExists = 6 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.Cancelled = 1 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.DataLoss = 15 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.DeadlineExceeded = 4 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.FailedPrecondition = 9 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.Internal = 13 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.InvalidArgument = 3 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.NotFound = 5 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.Ok = 0 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.OutOfRange = 11 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.PermissionDenied = 7 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.ResourceExhausted = 8 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.Unauthenticated = 16 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.Unavailable = 14 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.Unimplemented = 12 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStatusCode.Unknown = 2 -> LiteRtLmSharp.LiteRtStatusCode
+LiteRtLmSharp.LiteRtStreamChunk
+LiteRtLmSharp.LiteRtStreamChunk.Equals(LiteRtLmSharp.LiteRtStreamChunk other) -> bool
+LiteRtLmSharp.LiteRtStreamChunk.IsThinking.get -> bool
+LiteRtLmSharp.LiteRtStreamChunk.Kind.get -> LiteRtLmSharp.LiteRtStreamChunkKind
+LiteRtLmSharp.LiteRtStreamChunk.LiteRtStreamChunk() -> void
+LiteRtLmSharp.LiteRtStreamChunk.Text.get -> string!
+LiteRtLmSharp.LiteRtStreamChunk.ToolCalls.get -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtToolCall!>!
+LiteRtLmSharp.LiteRtStreamChunkKind
+LiteRtLmSharp.LiteRtStreamChunkKind.Answer = 0 -> LiteRtLmSharp.LiteRtStreamChunkKind
+LiteRtLmSharp.LiteRtStreamChunkKind.Thinking = 1 -> LiteRtLmSharp.LiteRtStreamChunkKind
+LiteRtLmSharp.LiteRtStreamChunkKind.ToolCall = 2 -> LiteRtLmSharp.LiteRtStreamChunkKind
+LiteRtLmSharp.LiteRtStreamChunkKind.ToolCallDelta = 3 -> LiteRtLmSharp.LiteRtStreamChunkKind
+LiteRtLmSharp.LiteRtTokenKind
+LiteRtLmSharp.LiteRtTokenKind.Ids = 1 -> LiteRtLmSharp.LiteRtTokenKind
+LiteRtLmSharp.LiteRtTokenKind.String = 0 -> LiteRtLmSharp.LiteRtTokenKind
+LiteRtLmSharp.LiteRtTokenUnion
+LiteRtLmSharp.LiteRtTokenUnion.Ids.get -> System.Collections.Generic.IReadOnlyList<int>!
+LiteRtLmSharp.LiteRtTokenUnion.Kind.get -> LiteRtLmSharp.LiteRtTokenKind
+LiteRtLmSharp.LiteRtTokenUnion.Text.get -> string?
+LiteRtLmSharp.LiteRtTool
+LiteRtLmSharp.LiteRtTool.<Clone>$() -> LiteRtLmSharp.LiteRtTool!
+LiteRtLmSharp.LiteRtTool.Deconstruct(out string! Name, out string? Description, out string! ParametersJson) -> void
+LiteRtLmSharp.LiteRtTool.Description.get -> string?
+LiteRtLmSharp.LiteRtTool.Description.init -> void
+LiteRtLmSharp.LiteRtTool.Equals(LiteRtLmSharp.LiteRtTool? other) -> bool
+LiteRtLmSharp.LiteRtTool.LiteRtTool(string! Name, string? Description, string! ParametersJson) -> void
+LiteRtLmSharp.LiteRtTool.Name.get -> string!
+LiteRtLmSharp.LiteRtTool.Name.init -> void
+LiteRtLmSharp.LiteRtTool.ParametersJson.get -> string!
+LiteRtLmSharp.LiteRtTool.ParametersJson.init -> void
+LiteRtLmSharp.LiteRtToolCall
+LiteRtLmSharp.LiteRtToolCall.<Clone>$() -> LiteRtLmSharp.LiteRtToolCall!
+LiteRtLmSharp.LiteRtToolCall.ArgumentsJson.get -> string!
+LiteRtLmSharp.LiteRtToolCall.ArgumentsJson.init -> void
+LiteRtLmSharp.LiteRtToolCall.Deconstruct(out string! Name, out string! ArgumentsJson) -> void
+LiteRtLmSharp.LiteRtToolCall.Equals(LiteRtLmSharp.LiteRtToolCall? other) -> bool
+LiteRtLmSharp.LiteRtToolCall.LiteRtToolCall(string! Name, string! ArgumentsJson) -> void
+LiteRtLmSharp.LiteRtToolCall.Name.get -> string!
+LiteRtLmSharp.LiteRtToolCall.Name.init -> void
+LiteRtLmSharp.LiteRtToolResult
+LiteRtLmSharp.LiteRtToolResult.<Clone>$() -> LiteRtLmSharp.LiteRtToolResult!
+LiteRtLmSharp.LiteRtToolResult.Deconstruct(out string! Name, out string! ResultJson) -> void
+LiteRtLmSharp.LiteRtToolResult.Equals(LiteRtLmSharp.LiteRtToolResult? other) -> bool
+LiteRtLmSharp.LiteRtToolResult.LiteRtToolResult(string! Name, string! ResultJson) -> void
+LiteRtLmSharp.LiteRtToolResult.Name.get -> string!
+LiteRtLmSharp.LiteRtToolResult.Name.init -> void
+LiteRtLmSharp.LiteRtToolResult.ResultJson.get -> string!
+LiteRtLmSharp.LiteRtToolResult.ResultJson.init -> void
+override LiteRtLmSharp.LiteRtBackend.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtBackend.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtBackend.ToString() -> string!
+override LiteRtLmSharp.LiteRtBenchmarkInfo.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtBenchmarkInfo.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtBenchmarkInfo.ToString() -> string!
+override LiteRtLmSharp.LiteRtCache.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtCache.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtCache.ToString() -> string!
+override LiteRtLmSharp.LiteRtConstraint.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtConstraint.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtConstraint.ToString() -> string!
+override LiteRtLmSharp.LiteRtConversationOptions.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtConversationOptions.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtConversationOptions.ToString() -> string!
+override LiteRtLmSharp.LiteRtEmbeddingEngineOptions.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtEmbeddingEngineOptions.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtEmbeddingEngineOptions.ToString() -> string!
+override LiteRtLmSharp.LiteRtEmbeddingOptions.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtEmbeddingOptions.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtEmbeddingOptions.ToString() -> string!
+override LiteRtLmSharp.LiteRtEngineOptions.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtEngineOptions.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtEngineOptions.ToString() -> string!
+override LiteRtLmSharp.LiteRtNoRepeatNgramOptions.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtNoRepeatNgramOptions.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtNoRepeatNgramOptions.ToString() -> string!
+override LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.ToString() -> string!
+override LiteRtLmSharp.LiteRtSamplerParams.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtSamplerParams.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtSamplerParams.ToString() -> string!
+override LiteRtLmSharp.LiteRtSendOptions.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtSendOptions.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtSendOptions.ToString() -> string!
+override LiteRtLmSharp.LiteRtSessionOptions.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtSessionOptions.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtSessionOptions.ToString() -> string!
+override LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.ToString() -> string!
+override LiteRtLmSharp.LiteRtStreamChunk.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtTokenUnion.ToString() -> string!
+override LiteRtLmSharp.LiteRtTool.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtTool.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtTool.ToString() -> string!
+override LiteRtLmSharp.LiteRtToolCall.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtToolCall.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtToolCall.ToString() -> string!
+override LiteRtLmSharp.LiteRtToolResult.Equals(object? obj) -> bool
+override LiteRtLmSharp.LiteRtToolResult.GetHashCode() -> int
+override LiteRtLmSharp.LiteRtToolResult.ToString() -> string!
+static LiteRtLmSharp.LiteRtAttachment.Audio(System.ReadOnlySpan<byte> bytes) -> LiteRtLmSharp.LiteRtAttachment!
+static LiteRtLmSharp.LiteRtAttachment.AudioFile(string! path) -> LiteRtLmSharp.LiteRtAttachment!
+static LiteRtLmSharp.LiteRtAttachment.Image(System.ReadOnlySpan<byte> bytes) -> LiteRtLmSharp.LiteRtAttachment!
+static LiteRtLmSharp.LiteRtAttachment.ImageFile(string! path) -> LiteRtLmSharp.LiteRtAttachment!
+static LiteRtLmSharp.LiteRtBackend.Cpu.get -> LiteRtLmSharp.LiteRtBackend
+static LiteRtLmSharp.LiteRtBackend.Custom(string! value) -> LiteRtLmSharp.LiteRtBackend
+static LiteRtLmSharp.LiteRtBackend.Gpu.get -> LiteRtLmSharp.LiteRtBackend
+static LiteRtLmSharp.LiteRtBackend.Npu.get -> LiteRtLmSharp.LiteRtBackend
+static LiteRtLmSharp.LiteRtBackend.operator !=(LiteRtLmSharp.LiteRtBackend left, LiteRtLmSharp.LiteRtBackend right) -> bool
+static LiteRtLmSharp.LiteRtBackend.operator ==(LiteRtLmSharp.LiteRtBackend left, LiteRtLmSharp.LiteRtBackend right) -> bool
+static LiteRtLmSharp.LiteRtBackend.Parse(string! value) -> LiteRtLmSharp.LiteRtBackend
+static LiteRtLmSharp.LiteRtBenchmarkInfo.operator !=(LiteRtLmSharp.LiteRtBenchmarkInfo? left, LiteRtLmSharp.LiteRtBenchmarkInfo? right) -> bool
+static LiteRtLmSharp.LiteRtBenchmarkInfo.operator ==(LiteRtLmSharp.LiteRtBenchmarkInfo? left, LiteRtLmSharp.LiteRtBenchmarkInfo? right) -> bool
+static LiteRtLmSharp.LiteRtCache.Default.get -> LiteRtLmSharp.LiteRtCache
+static LiteRtLmSharp.LiteRtCache.Directory(string! path) -> LiteRtLmSharp.LiteRtCache
+static LiteRtLmSharp.LiteRtCache.Disabled.get -> LiteRtLmSharp.LiteRtCache
+static LiteRtLmSharp.LiteRtCache.InMemory.get -> LiteRtLmSharp.LiteRtCache
+static LiteRtLmSharp.LiteRtCache.operator !=(LiteRtLmSharp.LiteRtCache left, LiteRtLmSharp.LiteRtCache right) -> bool
+static LiteRtLmSharp.LiteRtCache.operator ==(LiteRtLmSharp.LiteRtCache left, LiteRtLmSharp.LiteRtCache right) -> bool
+static LiteRtLmSharp.LiteRtConstraint.FromJsonSchema(string! schemaJson) -> LiteRtLmSharp.LiteRtConstraint!
+static LiteRtLmSharp.LiteRtConstraint.FromRegex(string! regex) -> LiteRtLmSharp.LiteRtConstraint!
+static LiteRtLmSharp.LiteRtConstraint.operator !=(LiteRtLmSharp.LiteRtConstraint? left, LiteRtLmSharp.LiteRtConstraint? right) -> bool
+static LiteRtLmSharp.LiteRtConstraint.operator ==(LiteRtLmSharp.LiteRtConstraint? left, LiteRtLmSharp.LiteRtConstraint? right) -> bool
+static LiteRtLmSharp.LiteRtConversationOptions.operator !=(LiteRtLmSharp.LiteRtConversationOptions? left, LiteRtLmSharp.LiteRtConversationOptions? right) -> bool
+static LiteRtLmSharp.LiteRtConversationOptions.operator ==(LiteRtLmSharp.LiteRtConversationOptions? left, LiteRtLmSharp.LiteRtConversationOptions? right) -> bool
+static LiteRtLmSharp.LiteRtEmbeddingEngine.Load(LiteRtLmSharp.LiteRtEmbeddingEngineOptions! options) -> LiteRtLmSharp.LiteRtEmbeddingEngine!
+static LiteRtLmSharp.LiteRtEmbeddingEngineOptions.operator !=(LiteRtLmSharp.LiteRtEmbeddingEngineOptions? left, LiteRtLmSharp.LiteRtEmbeddingEngineOptions? right) -> bool
+static LiteRtLmSharp.LiteRtEmbeddingEngineOptions.operator ==(LiteRtLmSharp.LiteRtEmbeddingEngineOptions? left, LiteRtLmSharp.LiteRtEmbeddingEngineOptions? right) -> bool
+static LiteRtLmSharp.LiteRtEmbeddingOptions.operator !=(LiteRtLmSharp.LiteRtEmbeddingOptions? left, LiteRtLmSharp.LiteRtEmbeddingOptions? right) -> bool
+static LiteRtLmSharp.LiteRtEmbeddingOptions.operator ==(LiteRtLmSharp.LiteRtEmbeddingOptions? left, LiteRtLmSharp.LiteRtEmbeddingOptions? right) -> bool
+static LiteRtLmSharp.LiteRtEngine.LiveEngineCount.get -> int
+static LiteRtLmSharp.LiteRtEngine.Load(LiteRtLmSharp.LiteRtEngineOptions! options) -> LiteRtLmSharp.LiteRtEngine!
+static LiteRtLmSharp.LiteRtEngine.SetMinLogLevel(int level) -> void
+static LiteRtLmSharp.LiteRtEngineOptions.operator !=(LiteRtLmSharp.LiteRtEngineOptions? left, LiteRtLmSharp.LiteRtEngineOptions? right) -> bool
+static LiteRtLmSharp.LiteRtEngineOptions.operator ==(LiteRtLmSharp.LiteRtEngineOptions? left, LiteRtLmSharp.LiteRtEngineOptions? right) -> bool
+static LiteRtLmSharp.LiteRtMessage.Deserialize(string! json) -> System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtMessage!>!
+static LiteRtLmSharp.LiteRtMessage.Model(string! text, System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtToolCall!>? toolCalls = null) -> LiteRtLmSharp.LiteRtMessage!
+static LiteRtLmSharp.LiteRtMessage.Serialize(System.Collections.Generic.IEnumerable<LiteRtLmSharp.LiteRtMessage!>! messages) -> string!
+static LiteRtLmSharp.LiteRtMessage.System(string! text) -> LiteRtLmSharp.LiteRtMessage!
+static LiteRtLmSharp.LiteRtMessage.Tool(params LiteRtLmSharp.LiteRtToolResult![]! results) -> LiteRtLmSharp.LiteRtMessage!
+static LiteRtLmSharp.LiteRtMessage.Tool(System.Collections.Generic.IEnumerable<LiteRtLmSharp.LiteRtToolResult!>! results) -> LiteRtLmSharp.LiteRtMessage!
+static LiteRtLmSharp.LiteRtMessage.User(string! text) -> LiteRtLmSharp.LiteRtMessage!
+static LiteRtLmSharp.LiteRtMessage.User(string! text, System.Collections.Generic.IReadOnlyList<LiteRtLmSharp.LiteRtAttachment!>! attachments) -> LiteRtLmSharp.LiteRtMessage!
+static LiteRtLmSharp.LiteRtModelInfo.Read(string! modelPath) -> LiteRtLmSharp.LiteRtModelInfo!
+static LiteRtLmSharp.LiteRtNoRepeatNgramOptions.operator !=(LiteRtLmSharp.LiteRtNoRepeatNgramOptions? left, LiteRtLmSharp.LiteRtNoRepeatNgramOptions? right) -> bool
+static LiteRtLmSharp.LiteRtNoRepeatNgramOptions.operator ==(LiteRtLmSharp.LiteRtNoRepeatNgramOptions? left, LiteRtLmSharp.LiteRtNoRepeatNgramOptions? right) -> bool
+static LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.operator !=(LiteRtLmSharp.LiteRtRepetitionPenaltyOptions? left, LiteRtLmSharp.LiteRtRepetitionPenaltyOptions? right) -> bool
+static LiteRtLmSharp.LiteRtRepetitionPenaltyOptions.operator ==(LiteRtLmSharp.LiteRtRepetitionPenaltyOptions? left, LiteRtLmSharp.LiteRtRepetitionPenaltyOptions? right) -> bool
+static LiteRtLmSharp.LiteRtSamplerParams.operator !=(LiteRtLmSharp.LiteRtSamplerParams? left, LiteRtLmSharp.LiteRtSamplerParams? right) -> bool
+static LiteRtLmSharp.LiteRtSamplerParams.operator ==(LiteRtLmSharp.LiteRtSamplerParams? left, LiteRtLmSharp.LiteRtSamplerParams? right) -> bool
+static LiteRtLmSharp.LiteRtSendOptions.operator !=(LiteRtLmSharp.LiteRtSendOptions? left, LiteRtLmSharp.LiteRtSendOptions? right) -> bool
+static LiteRtLmSharp.LiteRtSendOptions.operator ==(LiteRtLmSharp.LiteRtSendOptions? left, LiteRtLmSharp.LiteRtSendOptions? right) -> bool
+static LiteRtLmSharp.LiteRtSessionOptions.operator !=(LiteRtLmSharp.LiteRtSessionOptions? left, LiteRtLmSharp.LiteRtSessionOptions? right) -> bool
+static LiteRtLmSharp.LiteRtSessionOptions.operator ==(LiteRtLmSharp.LiteRtSessionOptions? left, LiteRtLmSharp.LiteRtSessionOptions? right) -> bool
+static LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.operator !=(LiteRtLmSharp.LiteRtSpeculativeDecodingOptions? left, LiteRtLmSharp.LiteRtSpeculativeDecodingOptions? right) -> bool
+static LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.operator ==(LiteRtLmSharp.LiteRtSpeculativeDecodingOptions? left, LiteRtLmSharp.LiteRtSpeculativeDecodingOptions? right) -> bool
+static LiteRtLmSharp.LiteRtStreamChunk.operator !=(LiteRtLmSharp.LiteRtStreamChunk left, LiteRtLmSharp.LiteRtStreamChunk right) -> bool
+static LiteRtLmSharp.LiteRtStreamChunk.operator ==(LiteRtLmSharp.LiteRtStreamChunk left, LiteRtLmSharp.LiteRtStreamChunk right) -> bool
+static LiteRtLmSharp.LiteRtTool.operator !=(LiteRtLmSharp.LiteRtTool? left, LiteRtLmSharp.LiteRtTool? right) -> bool
+static LiteRtLmSharp.LiteRtTool.operator ==(LiteRtLmSharp.LiteRtTool? left, LiteRtLmSharp.LiteRtTool? right) -> bool
+static LiteRtLmSharp.LiteRtToolCall.operator !=(LiteRtLmSharp.LiteRtToolCall? left, LiteRtLmSharp.LiteRtToolCall? right) -> bool
+static LiteRtLmSharp.LiteRtToolCall.operator ==(LiteRtLmSharp.LiteRtToolCall? left, LiteRtLmSharp.LiteRtToolCall? right) -> bool
+static LiteRtLmSharp.LiteRtToolResult.operator !=(LiteRtLmSharp.LiteRtToolResult? left, LiteRtLmSharp.LiteRtToolResult? right) -> bool
+static LiteRtLmSharp.LiteRtToolResult.operator ==(LiteRtLmSharp.LiteRtToolResult? left, LiteRtLmSharp.LiteRtToolResult? right) -> bool
+[LITERTLM001]LiteRtLmSharp.LiteRtSession.Reset() -> void
+[LITERTLM001]LiteRtLmSharp.LiteRtSession.RewindTo(LiteRtLmSharp.LiteRtSessionCheckpoint! checkpoint) -> void
+[LITERTLM001]LiteRtLmSharp.LiteRtSession.SaveCheckpoint() -> LiteRtLmSharp.LiteRtSessionCheckpoint!
+[LITERTLM001]LiteRtLmSharp.LiteRtSessionCheckpoint
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSync
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncOptions
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncOptions.<Clone>$() -> LiteRtLmSharp.LiteRtModelSyncOptions!
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncOptions.Equals(LiteRtLmSharp.LiteRtModelSyncOptions? other) -> bool
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncOptions.LiteRtModelSyncOptions() -> void
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncOptions.Progress.get -> System.IProgress<long>?
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncOptions.Progress.init -> void
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncPlan
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncPlan.BytesToDownload.get -> long
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncPlan.BytesToReuse.get -> long
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncPlan.IsUpToDate.get -> bool
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncPlan.TotalRemoteSize.get -> long
+[LITERTLM003]LiteRtLmSharp.LiteRtModelSyncSource
+[LITERTLM003]LiteRtLmSharp.LiteRtModelUpdateResult
+[LITERTLM003]LiteRtLmSharp.LiteRtModelUpdateResult.BytesReceived.get -> long
+[LITERTLM003]override LiteRtLmSharp.LiteRtModelSyncOptions.Equals(object? obj) -> bool
+[LITERTLM003]override LiteRtLmSharp.LiteRtModelSyncOptions.GetHashCode() -> int
+[LITERTLM003]override LiteRtLmSharp.LiteRtModelSyncOptions.ToString() -> string!
+[LITERTLM003]override LiteRtLmSharp.LiteRtModelSyncPlan.ToString() -> string!
+[LITERTLM003]static LiteRtLmSharp.LiteRtModelSync.CreatePlanAsync(string? localModelPath, LiteRtLmSharp.LiteRtModelSyncSource! remote, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<LiteRtLmSharp.LiteRtModelSyncPlan!>!
+[LITERTLM003]static LiteRtLmSharp.LiteRtModelSync.UpdateAsync(string? localModelPath, string! outputModelPath, LiteRtLmSharp.LiteRtModelSyncSource! remote, LiteRtLmSharp.LiteRtModelSyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<LiteRtLmSharp.LiteRtModelUpdateResult!>!
+[LITERTLM003]static LiteRtLmSharp.LiteRtModelSyncOptions.operator !=(LiteRtLmSharp.LiteRtModelSyncOptions? left, LiteRtLmSharp.LiteRtModelSyncOptions? right) -> bool
+[LITERTLM003]static LiteRtLmSharp.LiteRtModelSyncOptions.operator ==(LiteRtLmSharp.LiteRtModelSyncOptions? left, LiteRtLmSharp.LiteRtModelSyncOptions? right) -> bool
+[LITERTLM003]static LiteRtLmSharp.LiteRtModelSyncSource.FromHttp(System.Uri! uri, System.Net.Http.HttpClient? httpClient = null) -> LiteRtLmSharp.LiteRtModelSyncSource!
+[LITERTLM004]LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.Lenience.get -> float?
+[LITERTLM004]LiteRtLmSharp.LiteRtSpeculativeDecodingOptions.Lenience.init -> void
+~override LiteRtLmSharp.LiteRtStreamChunk.Equals(object obj) -> bool
+~override LiteRtLmSharp.LiteRtStreamChunk.ToString() -> string

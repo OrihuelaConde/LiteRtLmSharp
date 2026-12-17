@@ -17,6 +17,12 @@
       Microsoft.Extensions.DependencyInjection.Abstractions (for the DI helpers).
     -->
     <PackageId>LiteRtLmSharp.Extensions.AI</PackageId>
+    <!-- Breaking changes against the last published version fail dotnet pack (see Directory.Build.props). -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>$(LiteRtLmApiBaselineVersion)</PackageValidationBaselineVersion>
+    <!-- A public member that PublicAPI.Unshipped.txt does not list, or a listed one that is gone, fails the
+         build. The changelog check reads PublicAPI.Unshipped.txt to know what is new since the last release. -->
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017</WarningsAsErrors>
     <Description>Microsoft.Extensions.AI (IChatClient, IEmbeddingGenerator) integration for LiteRtLmSharp on-device LLM inference and embeddings. Works with Microsoft Agent Framework, Semantic Kernel, and any IChatClient or IEmbeddingGenerator consumer. Companion to the LiteRtLmSharp package. $(LiteRtLmDisclaimer)</Description>
     <PackageTags>litert;litert-lm;microsoft-extensions-ai;ichatclient;iembeddinggenerator;embeddings;agent-framework;semantic-kernel;llm;gemma;on-device;inference;ai</PackageTags>
 
@@ -26,6 +32,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.7.0" />
     <!-- For the AddLiteRtChatClient DI helpers (IServiceCollection). MEAI.Abstractions does not pull this
          in transitively. -->

@@ -127,6 +127,28 @@ jobs:
           # (exit $LASTEXITCODE) would fail the step on our deliberately non-zero exit code.
           exit 0
 
+  api-and-changelog:
+    name: Public API and changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Package validation compares the three managed packages with the last published version
+      # (LiteRtLmApiBaselineVersion in Directory.Build.props) and fails on a breaking change.
+      - name: Pack the managed packages (package validation)
+        run: |
+          for p in LiteRtLmSharp LiteRtLmSharp.Extensions.AI LiteRtLmSharp.SemanticKernel; do
+            dotnet pack "$p/$p.csproj" -c Release -o artifacts
+          done
+
+      # Every public member that is new since the last release has to be named under "Added".
+      - name: Check the changelog against the new public API
+        run: python3 .github/scripts/check-changelog.py
+
   # Model-backed tests against a real .litertlm model on every desktop leg (linux x64 and arm64, win and
   # macOS CPU, plus macOS GPU). Reuses model-tests.yml, which also stays runnable on demand for a single OS. Runs in
   # parallel with build-test; the ~2.5 GB model is cached across runs.
